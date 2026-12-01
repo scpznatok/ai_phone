@@ -1,0 +1,5 @@
+[project]
+name = "ai-phone-modal"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["modal==1.7.0"]

@@ -1,0 +1,230 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-01T15:45:12.587210+00:00",
+  "title": "Design System: AI Phone",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "primary"
+      },
+      "primary-ink": {
+        "role": "neutral",
+        "displayName": "primary-ink"
+      },
+      "mint": {
+        "role": "secondary",
+        "displayName": "mint"
+      },
+      "light-bg": {
+        "role": "neutral",
+        "displayName": "light-bg"
+      },
+      "light-surface": {
+        "role": "neutral",
+        "displayName": "light-surface"
+      },
+      "light-paper": {
+        "role": "neutral",
+        "displayName": "light-paper"
+      },
+      "light-line": {
+        "role": "neutral",
+        "displayName": "light-line"
+      },
+      "light-text": {
+        "role": "neutral",
+        "displayName": "light-text"
+      },
+      "light-muted": {
+        "role": "neutral",
+        "displayName": "light-muted"
+      },
+      "light-focus": {
+        "role": "secondary",
+        "displayName": "light-focus"
+      },
+      "light-highlight": {
+        "role": "neutral",
+        "displayName": "light-highlight"
+      },
+      "light-error": {
+        "role": "neutral",
+        "displayName": "light-error"
+      },
+      "light-hero": {
+        "role": "neutral",
+        "displayName": "light-hero"
+      },
+      "light-hero-ink": {
+        "role": "neutral",
+        "displayName": "light-hero-ink"
+      },
+      "light-top": {
+        "role": "neutral",
+        "displayName": "light-top"
+      },
+      "top-ink": {
+        "role": "neutral",
+        "displayName": "top-ink"
+      },
+      "dark-bg": {
+        "role": "neutral",
+        "displayName": "dark-bg"
+      },
+      "dark-surface": {
+        "role": "neutral",
+        "displayName": "dark-surface"
+      },
+      "dark-paper": {
+        "role": "neutral",
+        "displayName": "dark-paper"
+      },
+      "dark-line": {
+        "role": "neutral",
+        "displayName": "dark-line"
+      },
+      "dark-text": {
+        "role": "neutral",
+        "displayName": "dark-text"
+      },
+      "dark-muted": {
+        "role": "neutral",
+        "displayName": "dark-muted"
+      },
+      "dark-focus": {
+        "role": "secondary",
+        "displayName": "dark-focus"
+      },
+      "dark-highlight": {
+        "role": "neutral",
+        "displayName": "dark-highlight"
+      },
+      "dark-error": {
+        "role": "neutral",
+        "displayName": "dark-error"
+      },
+      "dark-hero": {
+        "role": "neutral",
+        "displayName": "dark-hero"
+      },
+      "dark-hero-ink": {
+        "role": "neutral",
+        "displayName": "dark-hero-ink"
+      },
+      "dark-top": {
+        "role": "neutral",
+        "displayName": "dark-top"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Заголовок сторінки",
+        "purpose": "Назва поточного екрана або етапу гри."
+      },
+      "entry-display": {
+        "displayName": "Вступний заголовок",
+        "purpose": "Запрошення до гри."
+      },
+      "body": {
+        "displayName": "Основний текст",
+        "purpose": "Фрази, пояснення та підписи."
+      },
+      "quote": {
+        "displayName": "Фраза в альбомі",
+        "purpose": "Текстовий крок ланцюжка."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "album-deal",
+        "value": "deal .22s ease-out both",
+        "purpose": "Поява кроків альбому з translate 0 5px та opacity .8. Вимикається за prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "single-column",
+        "value": "760px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Основна кнопка",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Головна дія поточного екрана.",
+      "html": "<button class=\"ds-primary\">Передати далі</button>",
+      "css": ".ds-primary{font:750 1rem/1.3 var(--display);min-height:44px;padding:8px 15px;border:1px solid transparent;border-radius:9px;cursor:pointer;text-align:center;background:var(--accent);color:var(--accent-ink);border-color:#a86d22}.ds-primary:hover:not(:disabled){filter:brightness(.95)}.ds-primary:focus-visible{outline:3px solid var(--signal);outline-offset:3px}.ds-primary:disabled{opacity:.55;cursor:not-allowed}"
+    },
+    {
+      "name": "Додаткова кнопка",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Копіювання, збереження та додаткові дії.",
+      "html": "<button class=\"ds-secondary\">Копіювати посилання</button>",
+      "css": ".ds-secondary{font:550 16px/1.55 'Manrope Variable',system-ui,sans-serif;min-height:44px;padding:8px 15px;border:1px solid transparent;border-radius:9px;cursor:pointer;text-align:center;font-weight:740;background:var(--surface);color:var(--text);border-color:var(--line)}.ds-secondary:hover:not(:disabled){filter:brightness(.95)}.ds-secondary:focus-visible{outline:3px solid var(--signal);outline-offset:3px}.ds-secondary:disabled{opacity:.55;cursor:not-allowed}"
+    },
+    {
+      "name": "Поле промпта",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Паперове поле для фрази або промпта.",
+      "html": "<label class=\"ds-label\" for=\"ds-prompt\">Промпт</label><textarea class=\"ds-input\" id=\"ds-prompt\" rows=\"3\"></textarea>",
+      "css": ".ds-label{font:550 16px/1.55 'Manrope Variable',system-ui,sans-serif;font-weight:790;color:var(--text);display:block}.ds-input{font:550 16px/1.55 'Manrope Variable',system-ui,sans-serif;font-size:1.08rem;display:block;width:100%;max-width:100%;min-height:44px;padding:8px 11px;border:1px solid #8868b5;border-radius:8px;background:var(--paper);color:var(--text);margin-top:4px;resize:vertical}.ds-input:focus-visible{outline:3px solid var(--signal);outline-offset:3px}"
+    },
+    {
+      "name": "Верхня навігація",
+      "kind": "nav",
+      "description": "Світлі пункти на фіолетовій поверхні.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Головна навігація\"><button class=\"ds-current\">Грати</button><button>Історія</button><button>Профіль</button></nav>",
+      "css": ".ds-nav{display:flex;align-items:center;flex-wrap:wrap;gap:10px;background:var(--top);padding:13px 15px}.ds-nav button{font:550 16px/1.55 'Manrope Variable',system-ui,sans-serif;min-height:44px;padding:8px 15px;border:1px solid transparent;border-radius:9px;cursor:pointer;text-align:center;background:transparent;color:var(--top-ink)}.ds-nav .ds-current{background:#573488;color:#fff8ff}.ds-nav button:hover:not(:disabled){filter:brightness(.95)}.ds-nav button:focus-visible{outline:3px solid #e8c8fe;outline-offset:3px}"
+    },
+    {
+      "name": "Робоча панель",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Область ходу або налаштувань.",
+      "html": "<section class=\"ds-panel\"><h2>Ваші варіанти</h2><p>Виберіть зображення для наступного ходу.</p></section>",
+      "css": ".ds-panel{font:550 16px/1.55 'Manrope Variable',system-ui,sans-serif;border:1px solid var(--line);border-radius:16px;padding:clamp(17px,3vw,35px);background:var(--surface);color:var(--text)}.ds-panel h2{font:770 clamp(1.18rem,2vw,1.55rem)/1.2 var(--display);margin:0 0 14px}.ds-panel p{margin:0;max-width:65ch}"
+    },
+    {
+      "name": "Керування альбомом",
+      "kind": "custom",
+      "refersTo": "album-toolbar",
+      "description": "Вибір ланцюжка з явним активним станом.",
+      "html": "<div class=\"ds-album\"><div class=\"ds-pages\" role=\"group\" aria-label=\"Вибір ланцюжка\"><strong>Ланцюжки</strong><button aria-label=\"Ланцюжок 1\" aria-pressed=\"true\">1</button><button aria-label=\"Ланцюжок 2\" aria-pressed=\"false\">2</button></div></div>",
+      "css": ".ds-album{font:550 16px/1.55 'Manrope Variable',system-ui,sans-serif;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:13px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text)}.ds-pages{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.ds-pages strong{margin-right:6px}.ds-pages button{min-height:44px;padding:8px 15px;border:1px solid transparent;border-radius:9px;cursor:pointer;text-align:center;min-width:44px;padding-inline:8px;font:750 1rem var(--display);background:var(--highlight);color:var(--text)}.ds-pages button[aria-pressed=true]{background:var(--top);color:var(--top-ink)}.ds-pages button:hover:not(:disabled){filter:brightness(.95)}.ds-pages button:focus-visible{outline:3px solid var(--signal);outline-offset:3px}"
+    },
+    {
+      "name": "Таймер раунду",
+      "kind": "custom",
+      "description": "Серверний дедлайн із табличними цифрами.",
+      "html": "<span class=\"ds-timer\" aria-label=\"Таймер\">1:45</span>",
+      "css": ".ds-timer{font:840 clamp(1.2rem,3vw,1.65rem)/1.35 var(--display);background:var(--accent);color:var(--accent-ink);font-variant-numeric:tabular-nums;white-space:nowrap;border-radius:9px;padding:5px 11px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Спільна гра з фразами й зображеннями",
+    "overview": "Стартовий екран оформлений як радіостанція: бірюзове тло, аватари-рації, коралова панель правил і бурштинова кнопка. Створення кімнати та вхід за кодом використовують спільну форму. Ігрові екрани використовують фіолетову навігацію та світлі поля для фраз.",
+    "keyCharacteristics": [
+      "Насичені заголовки Rubik і читабельний основний текст Manrope",
+      "Бірюзова радіостанція на старті, м'ятні перемикачі та паперові поля фраз у грі",
+      "Окреме компонування поточного ходу й фінального альбому",
+      "Видимий фокус, текстові статуси та перебудова на вузькому екрані"
+    ],
+    "rules": [],
+    "dos": [
+      "Зберігайте явні підписи контролів і видимий клавіатурний фокус",
+      "Позначайте вибір зображення та сторінки альбому також через aria-pressed",
+      "Показуйте статуси готовності, генерації та підключення зрозумілим текстом",
+      "Використовуйте семантичні кольори активної теми для нових компонентів",
+      "Вписуйте зображення в область перегляду зі збереженням усього вмісту"
+    ],
+    "donts": [
+      "Уникайте надмірних градієнтів, декоративних карток, емодзі замість іконок та зайвої анімації згідно з вимогами проєкту"
+    ]
+  }
+}

@@ -1,0 +1,30 @@
+game.example.com {
+    encode zstd gzip
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
+        X-Robots-Tag "noindex, nofollow"
+        -Server
+    }
+
+    @backend path /api /api/* /ws/* /health/*
+    handle @backend {
+        request_body {
+            max_size 16KB
+        }
+        reverse_proxy 127.0.0.1:8766
+    }
+
+    handle {
+        root * /var/www/ai-phone/frontend/dist
+        header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' wss://game.example.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://oauth.telegram.org"
+        @assets path /assets/*
+        header @assets Cache-Control "public, max-age=31536000, immutable"
+        @home path /
+        header @home Cache-Control "no-cache"
+        try_files {path} /index.html
+        file_server
+    }
+}

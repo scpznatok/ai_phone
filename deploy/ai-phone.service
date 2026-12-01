@@ -1,0 +1,36 @@
+[Unit]
+Description=AI Phone party game
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=ai-phone
+Group=ai-phone
+WorkingDirectory=/var/www/ai-phone
+EnvironmentFile=/var/www/ai-phone/.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStartPre=/usr/bin/test -r /var/www/ai-phone/frontend/dist/index.html
+ExecStart=/var/www/ai-phone/.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8766 --workers 1 --ws websockets --ws-max-size 4096 --ws-max-queue 8 --limit-concurrency 250 --timeout-graceful-shutdown 12 --no-access-log --forwarded-allow-ips 127.0.0.1
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=30
+UMask=0077
+StateDirectory=ai-phone
+StateDirectoryMode=0700
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+ReadWritePaths=/var/lib/ai-phone
+MemoryMax=512M
+TasksMax=64
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target

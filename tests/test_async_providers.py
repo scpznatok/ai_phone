@@ -36,12 +36,14 @@ async def test_modelscope_async_pipeline(monkeypatch, id):
     def response(request):
         seen.append(request.url.path)
         if request.url.path == "/v1/images/generations":
+            assert request.url.host == "api-inference.modelscope.ai"
             assert request.headers["X-ModelScope-Async-Mode"] == "true"
             assert json.loads(request.content)["model"] == (
                 "Qwen/Qwen-Image" if id == "ms-qwen" else "Tongyi-MAI/Z-Image-Turbo"
             )
             return httpx.Response(200, json={"task_id": "job-id"})
         if request.url.path == "/v1/tasks/job-id":
+            assert request.url.host == "api-inference.modelscope.ai"
             assert request.headers["X-ModelScope-Task-Type"] == "image_generation"
             return httpx.Response(
                 200, json={"task_status": "SUCCEED", "output_images": [f"https://{model_host}/result"]}

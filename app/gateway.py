@@ -316,7 +316,7 @@ class Gateway:
         return Generated(response.content, duration if 0 <= duration <= 150 else None)
 
     async def modelscope(self, model: Model, prompt: str) -> bytes:
-        endpoint = "https://api-inference.modelscope.cn/v1"
+        endpoint = "https://api-inference.modelscope.ai/v1"
         headers = {"Authorization": f"Bearer {self.settings.modelscope_token.get_secret_value()}"}
         response = await self.request(
             "POST",

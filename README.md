@@ -42,24 +42,22 @@ npm run dev --prefix frontend
 | `ORIGIN`, `PRODUCTION`, `DATA` | Для VPS задайте HTTPS origin без кінцевого слеша, `true` та `/var/lib/ai-phone` |
 | `TELEGRAM_CLIENT_ID`, `TELEGRAM_SECRET`, `ADMIN_TELEGRAM_ID` | Обов'язкові на VPS |
 | `CF_ACCOUNT`, `CF_TOKEN`, `CF_FREE_PLAN` | Account ID і [Workers AI API token](https://developers.cloudflare.com/workers-ai/get-started/rest-api/). Лише для підтвердженого плану Workers Free встановіть `CF_FREE_PLAN=true` |
-| `MODELSCOPE_TOKEN`, `MODELSCOPE_OUTPUT_HOSTS`, `MODELSCOPE_QWEN` | [Токен ModelScope](https://modelscope.cn/my/myaccesstoken) і JSON-масив точних перевірених хостів для файлів із відповіді. Увімкніть Qwen після підтвердження API-Inference для свого акаунта |
-| `HORDE_KEY`, `HORDE_CONTACT` | [Ключ AI Horde](https://aihorde.net/register) і контакт інтеграції для Client-Agent |
+| `MODELSCOPE_TOKEN`, `MODELSCOPE_OUTPUT_HOSTS` | [Токен ModelScope](https://modelscope.cn/my/myaccesstoken) і JSON-масив точних перевірених хостів для файлів із відповіді. |
 | `OVH_TOKEN` | Токен [OVHcloud AI Endpoints](https://www.ovhcloud.com/en/public-cloud/ai-endpoints/) |
 | `MODAL_URL`, `MODAL_KEY`, `MODAL_SECRET` | Приватний HTTPS endpoint Z-Image Turbo й пара Modal Proxy Token |
 | `MODAL_SDXL_URL`, `MODAL_DREAMSHAPER_URL` | Endpoint кожної додаткової Modal-моделі після її окремого розгортання |
 | `DISK_LIMIT_MB` | Локальний ліміт сховища з резервом на активні запити, початково 2048 MiB |
 | `DEEPL_FREE_KEY` | Необов'язковий [ключ DeepL API Free](https://developers.deepl.com/docs/getting-started/auth). Вмикає явний переклад українського промпта на англійську за вибором гравця. Оригінал і переклад зберігаються окремо |
 
-Секрети потрібні лише бекенду. Налаштовані провайдери отримують промпт гравця. Для редагування Cloudflare також отримує попереднє зображення. AI Horde працює через спільнотні воркери. Врахуйте це, перш ніж дозволяти провайдера в приватній кімнаті.
+Секрети потрібні лише бекенду. Налаштовані провайдери отримують промпт гравця. Для редагування Cloudflare також отримує попереднє зображення.
 
 ## Каталог і витрати
 
 | Моделі | Контракт і обмеження |
 | --- | --- |
 | FLUX Klein, FLUX Schnell | Workers AI REST. Klein отримує multipart із розміром 768×768 та підтримує редагування. Schnell отримує JSON із 4 кроками та використовує провайдерський розмір. [Klein](https://developers.cloudflare.com/workers-ai/models/flux-2-klein-4b/), [Schnell](https://developers.cloudflare.com/workers-ai/models/flux-1-schnell/), [тарифи Cloudflare](https://developers.cloudflare.com/workers-ai/platform/pricing/) |
-| Z-Image, Qwen Image | ModelScope API-Inference, асинхронний статус і захищене завантаження з дозволеного хоста. Z-Image Turbo підтверджено публічною карткою API. Доступ до Qwen залежить від акаунта. [Z-Image](https://www.modelscope.cn/models/Tongyi-MAI/Z-Image-Turbo), [Qwen Image](https://www.modelscope.cn/models/Qwen/Qwen-Image) |
+| Z-Image | ModelScope API-Inference, асинхронний статус і захищене завантаження з дозволеного хоста. Z-Image Turbo підтверджено публічною карткою API. [Z-Image](https://www.modelscope.cn/models/Tongyi-MAI/Z-Image-Turbo) |
 | Z-Image Turbo, SDXL Turbo, DreamShaper | Окремі приватні Modal endpoints. Моделі доступні після налаштування відповідних URL, Proxy Token і ненульового резерву в адмінпанелі |
-| Stable Diffusion | AI Horde, модель `stable_diffusion`. Швидкість залежить від черги й наявних воркерів. [API AI Horde](https://aihorde.net/api/) |
 | SDXL | OVHcloud, модель `stable-diffusion-xl-base-v10`. Картка провайдера позначає її як Free. [Контракт OVHcloud](https://www.ovhcloud.com/asia/public-cloud/ai-endpoints/catalog/stable-diffusion-xl/) |
 
 Cloudflare документує спільну безкоштовну квоту 10 000 neurons за добу і скидання о 00:00 UTC. Для Schnell оприлюднено 4,8 neurons за тайл 512×512 і 9,6 за крок. Чотири кроки та чотири тайли за такою формулою коштують 57,6 neurons. У платній конфігурації проєкт резервує 660 мікродоларів за запит Schnell. Для Klein оприлюднено 26,05 neurons за вихідний тайл і 5,37 за вхідний. За підрахунком повних тайлів, вихід 512×512 коштує 26,05 neurons, а 768×768 і 1024×1024 по 104,2 neurons. Редагування з вхідним 768×768 додає ще 21,48 neurons. В адмінпанелі можна уточнити резерв за вашими параметрами та фактичними нарахуваннями. Спільна квота Cloudflare, зовнішні запити до акаунта й фактичні рахунки не синхронізуються з SQLite.

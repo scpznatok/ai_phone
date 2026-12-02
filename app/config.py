@@ -20,13 +20,10 @@ class Settings(BaseSettings):
     cf_token: SecretStr = SecretStr("")
     cf_free_plan: bool = False
     modelscope_token: SecretStr = SecretStr("")
-    modelscope_qwen: bool = False
     ovh_token: SecretStr = SecretStr("")
     modal_sdxl_url: str = ""
     modal_dreamshaper_url: str = ""
     modelscope_output_hosts: list[str] = []
-    horde_key: SecretStr = SecretStr("")
-    horde_contact: str = ""
     modal_url: str = ""
     modal_key: SecretStr = SecretStr("")
     modal_secret: SecretStr = SecretStr("")

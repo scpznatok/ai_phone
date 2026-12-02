@@ -1,4 +1,3 @@
-import base64
 import json
 from types import SimpleNamespace
 
@@ -14,8 +13,8 @@ async def no_delay(seconds):
     assert seconds == 3
 
 
-@pytest.mark.parametrize("id", ["ms-z-image", "ms-qwen"])
-async def test_modelscope_async_pipeline(monkeypatch, id):
+async def test_modelscope_async_pipeline(monkeypatch):
+    model_id = "ms-z-image"
     image = b"synthetic-image"
     model_host = "images.modelscope.example"
     seen = []
@@ -38,9 +37,7 @@ async def test_modelscope_async_pipeline(monkeypatch, id):
         if request.url.path == "/v1/images/generations":
             assert request.url.host == "api-inference.modelscope.ai"
             assert request.headers["X-ModelScope-Async-Mode"] == "true"
-            assert json.loads(request.content)["model"] == (
-                "Qwen/Qwen-Image" if id == "ms-qwen" else "Tongyi-MAI/Z-Image-Turbo"
-            )
+            assert json.loads(request.content)["model"] == "Tongyi-MAI/Z-Image-Turbo"
             return httpx.Response(200, json={"task_id": "job-id"})
         if request.url.path == "/v1/tasks/job-id":
             assert request.url.host == "api-inference.modelscope.ai"
@@ -54,34 +51,12 @@ async def test_modelscope_async_pipeline(monkeypatch, id):
         assert "authorization" not in request.headers
         return httpx.Response(200, content=image)
 
-    config = Settings(
-        modelscope_token="synthetic-token", modelscope_output_hosts=[model_host], modelscope_qwen=True
-    )
+    config = Settings(modelscope_token="synthetic-token", modelscope_output_hosts=[model_host])
     async with httpx.AsyncClient(transport=httpx.MockTransport(response)) as transport:
         gateway = Gateway(config, transport)
-        assert gateway.configured(gateway.models[id])
-        assert (await gateway.generate(gateway.models[id], "test")).content == image
+        assert gateway.configured(gateway.models[model_id])
+        assert (await gateway.generate(gateway.models[model_id], "test")).content == image
     assert seen == ["/v1/images/generations", "/v1/tasks/job-id", "/result"]
-
-
-async def test_horde_uses_requested_model_and_queue(monkeypatch):
-    monkeypatch.setattr(integration, "asyncio", SimpleNamespace(sleep=no_delay))
-
-    def response(request):
-        if request.url.path.endswith("/async"):
-            body = json.loads(request.content)
-            assert body["models"] == ["stable_diffusion"] and body["r2"] is False
-            assert request.headers["client-agent"].startswith("AIPhone:")
-            return httpx.Response(202, json={"id": "job-id"})
-        if request.url.path.endswith("/check/job-id"):
-            return httpx.Response(200, json={"done": True})
-        assert request.url.path.endswith("/status/job-id")
-        return httpx.Response(200, json={"generations": [{"img": base64.b64encode(b"image").decode()}]})
-
-    config = Settings(horde_key="synthetic-key", horde_contact="integration@example.test")
-    async with httpx.AsyncClient(transport=httpx.MockTransport(response)) as transport:
-        gateway = Gateway(config, transport)
-        assert (await gateway.generate(gateway.models["horde"], "test")).content == b"image"
 
 
 async def test_translation_contract():

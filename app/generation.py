@@ -6,7 +6,7 @@ import time
 
 from app.db import many, one
 from app.game import advance, attempts_left, require, save_room
-from app.gateway import GenerationError
+from app.gateway import RETIRED_MODEL_IDS, GenerationError
 from app.storage import normalize_image, store_image
 
 log = logging.getLogger("ai_phone.generation")
@@ -31,7 +31,18 @@ DEFAULT_POLICY = {
 
 async def policy(conn) -> dict:
     row = await one(conn, "SELECT value FROM settings WHERE key='generation'")
-    return DEFAULT_POLICY | (json.loads(row["value"]) if row else {})
+    rules = DEFAULT_POLICY | (json.loads(row["value"]) if row else {})
+    rules["disabled"] = [model_id for model_id in rules["disabled"] if model_id not in RETIRED_MODEL_IDS]
+    rules["providers"] = [provider for provider in rules["providers"] if provider != "horde"]
+    for key in ("estimates", "display"):
+        rules[key] = {
+            model_id: value
+            for model_id, value in rules[key].items()
+            if model_id not in RETIRED_MODEL_IDS
+        }
+    if rules["default"] in RETIRED_MODEL_IDS:
+        rules["default"] = DEFAULT_POLICY["default"]
+    return rules
 
 
 def availability(app, model, rules: dict) -> str:

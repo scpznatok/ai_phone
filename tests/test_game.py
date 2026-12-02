@@ -1,4 +1,5 @@
 import asyncio
+import json
 import time
 from concurrent.futures import ThreadPoolExecutor
 from itertools import count
@@ -212,6 +213,51 @@ def test_timeouts_limits_and_disable(scenario):
         )
     assert sorted(result.status_code for result in results) == [200, 429]
     await_jobs(app, client)
+
+
+def test_retired_models_are_removed_from_catalog_and_saved_settings_remain_editable(scenario):
+    app, client, call, _ = scenario
+    code, url = setup_room(call)
+
+    async def seed_retired_models():
+        async with app.state.db.transaction() as conn:
+            state = await rooms.load_room(conn, code)
+            state["settings"]["models"] = ["ms-qwen", "horde", "klein"]
+            await rooms.save_room(conn, code, state)
+            await conn.execute(
+                "INSERT INTO settings VALUES ('generation',?)",
+                (
+                    json.dumps(
+                        {
+                            "default": "ms-qwen",
+                            "disabled": ["horde"],
+                            "providers": ["horde"],
+                            "estimates": {"ms-qwen": 0},
+                            "display": {"horde": {"name": "Stable Diffusion"}},
+                        }
+                    ),
+                ),
+            )
+
+    client.portal.call(seed_retired_models)
+    retired = {"ms-qwen", "horde"}
+    admin = call(0, "GET", "/api/admin").json()
+    assert len(admin["models"]) == 7
+    assert retired.isdisjoint(model["id"] for model in admin["models"])
+    limits = admin["limits"]
+    assert limits["default"] == "z-image"
+    assert not any(limits[key] for key in ("disabled", "providers", "estimates", "display"))
+    assert call(0, "PUT", "/api/admin/limits", limits).status_code == 200
+    assert (
+        call(
+            0, "POST", "/api/admin/test", {"model": "horde", "prompt": "test", "confirmed": True}
+        ).status_code
+        == 422
+    )
+    room = call(0, "GET", url).json()
+    assert room["settings"]["models"] == ["klein"]
+    assert [model["id"] for model in room["models"]] == ["klein"]
+    assert action(call, 0, url, "configure", settings=room["settings"]).status_code == 200
 
 
 def test_socket_csrf_revocation_and_reconnect(scenario):

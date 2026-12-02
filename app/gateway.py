@@ -13,6 +13,7 @@ from app.config import Settings
 
 MAX_IMAGE = 6 * 1024 * 1024
 MAX_REPLY = 9 * 1024 * 1024
+RETIRED_MODEL_IDS = {"ms-qwen", "horde"}
 
 
 @dataclass(frozen=True)
@@ -80,25 +81,6 @@ class Gateway:
                     estimate=0,
                 ),
                 Model(
-                    "ms-qwen",
-                    "Qwen Image",
-                    "modelscope",
-                    "Qwen/Qwen-Image",
-                    "Модель Qwen для генерації з тексту.",
-                    ("Деталізована",),
-                    estimate=0,
-                ),
-                Model(
-                    "horde",
-                    "Stable Diffusion",
-                    "horde",
-                    "stable_diffusion",
-                    "Stable Diffusion 1.5 у спільнотній черзі.",
-                    ("Універсальна",),
-                    size=512,
-                    estimate=0,
-                ),
-                Model(
                     "z-image",
                     "Z-Image Turbo",
                     "modal",
@@ -141,11 +123,8 @@ class Gateway:
         return bool(
             {
                 "cloudflare": s.cf_account and s.cf_token.get_secret_value(),
-                "modelscope": s.modelscope_token.get_secret_value()
-                and s.modelscope_output_hosts
-                and (model.id != "ms-qwen" or s.modelscope_qwen),
+                "modelscope": s.modelscope_token.get_secret_value() and s.modelscope_output_hosts,
                 "ovh": s.ovh_token.get_secret_value(),
-                "horde": s.horde_key.get_secret_value() and s.horde_contact,
                 "modal": self.modal_endpoint(model)
                 and s.modal_key.get_secret_value()
                 and s.modal_secret.get_secret_value(),
@@ -253,8 +232,6 @@ class Gateway:
             match model.provider:
                 case "cloudflare":
                     return Generated(await self.cloudflare(model, prompt, source))
-                case "horde":
-                    return Generated(await self.horde(model, prompt))
                 case "modelscope":
                     return Generated(await self.modelscope(model, prompt))
                 case "modal":
@@ -341,51 +318,6 @@ class Gateway:
                 return await self.download(result["output_images"][0])
             if result["task_status"] not in {"PENDING", "RUNNING", "QUEUED"}:
                 raise GenerationError("provider_error")
-
-    async def horde(self, model: Model, prompt: str) -> bytes:
-        endpoint = "https://aihorde.net/api/v2/generate"
-        headers = {
-            "apikey": self.settings.horde_key.get_secret_value(),
-            "Client-Agent": f"AIPhone:0.1:{self.settings.horde_contact}",
-        }
-        response = await self.request(
-            "POST",
-            f"{endpoint}/async",
-            headers=headers,
-            json={
-                "prompt": prompt,
-                "params": {"n": 1, "width": 512, "height": 512, "steps": 20},
-                "models": [model.remote],
-                "r2": False,
-                "shared": False,
-                "nsfw": False,
-                "censor_nsfw": True,
-                "slow_workers": True,
-            },
-        )
-        job = safe_id(response.json()["id"])
-        completed = False
-        try:
-            while True:
-                await asyncio.sleep(3)
-                check = (await self.request("GET", f"{endpoint}/check/{job}", headers=headers)).json()
-                if check.get("faulted"):
-                    raise GenerationError("provider_error")
-                if check["done"]:
-                    break
-            result = (await self.request("GET", f"{endpoint}/status/{job}", headers=headers)).json()
-            completed = True
-            image = result["generations"][0]
-            if image.get("censored"):
-                raise GenerationError("provider_rejected")
-            return base64.b64decode(image["img"], validate=True)
-        finally:
-            if not completed:
-                try:
-                    async with asyncio.timeout(3):
-                        await self.request("DELETE", f"{endpoint}/status/{job}", headers=headers)
-                except (GenerationError, httpx.HTTPError, TimeoutError):
-                    pass
 
 
 def safe_id(value: str) -> str:

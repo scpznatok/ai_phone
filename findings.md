@@ -6,3 +6,4 @@
 - Для L4 формується окремий Linux lock. Перевіряйте сумісність залежностей за цільовою версією Python: Diffusers і Transformers у зафіксованому наборі вимагають safetensors 0.8.0+, а Linux lock окремий від середовища VPS.
 - Якщо Python на Windows повідомляє про null bytes у свіжому пакеті з uv cache, точкове перевстановлення з того самого кешу може відтворити пошкодження. Для Alembic і httpcore допомогло `python -m uv sync --no-cache --reinstall-package alembic --reinstall-package httpcore --no-install-project`.
 - Навантажувальний тест на Windows має міряти процес Uvicorn і нащадків launcher. RSS одного `.venv/Scripts/python.exe` може показувати лише кілька MiB, якщо він працює як перенаправлювач.
+- Великий аватар має ширину до 199 CSS-пікселів. Зберігайте близько 400 пікселів на аватар і перевіряйте контури при DPR 2. Лист із клітинками 240 px та сильним WebP-стисненням давав помітні артефакти.

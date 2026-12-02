@@ -42,6 +42,13 @@ def room_code(code: str) -> str:
 async def view(conn, app, code: str, user: dict, state: dict) -> dict:
     require(any(p["id"] == user["id"] for p in state["players"]), "Кімнату не знайдено", 404)
     data = snapshot(state, user["id"], set(app.events.online.get(code, {})))
+    # Keep a retired-only allowlist restrictive until the host saves new settings.
+    data["settings"] = {
+        **state["settings"],
+        "models": [
+            model_id for model_id in state["settings"]["models"] if model_id in app.gateway.models
+        ],
+    }
     data["translation"] = bool(app.settings.deepl_free_key.get_secret_value())
     rules = await policy(conn)
     data["models"] = [

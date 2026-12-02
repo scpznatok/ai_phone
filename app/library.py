@@ -3,13 +3,14 @@ import json
 import time
 from pathlib import Path
 
+from aiosqlite import Connection
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse
 from pydantic import Field
 
 from app.auth import SESSION, identity
 from app.db import many, one
-from app.game import Input, require, visible_images
+from app.game import AVATAR_COUNT, Input, require, visible_images
 from app.generation import policy
 
 router = APIRouter(prefix="/api")
@@ -17,14 +18,28 @@ router = APIRouter(prefix="/api")
 
 class Profile(Input):
     nickname: str = Field(min_length=1, max_length=32)
-    avatar: int = Field(0, ge=0, le=7)
+    avatar: int = Field(0, ge=0, lt=AVATAR_COUNT)
+
+
+async def can_rename(conn: Connection, user_id: str) -> bool:
+    playing = await one(
+        conn,
+        """SELECT 1 FROM rooms
+        JOIN json_each(rooms.state, '$.players') AS player
+        WHERE rooms.phase NOT IN ('lobby', 'finished')
+        AND json_extract(player.value, '$.id') = ?
+        LIMIT 1""",
+        (user_id,),
+    )
+    return playing is None
 
 
 @router.get("/me")
 async def me(request: Request):
     app = request.app.state
     async with app.db.transaction() as conn:
-        return await identity(conn, request.cookies.get(SESSION))
+        user = await identity(conn, request.cookies.get(SESSION))
+        return {**user, "can_rename": await can_rename(conn, user["id"])}
 
 
 @router.patch("/me")
@@ -33,11 +48,16 @@ async def update_me(request: Request, profile: Profile):
     async with app.db.transaction() as conn:
         user = await identity(conn, request.cookies.get(SESSION))
         app.throttle.hit("profile", user["id"], 15, 60)
+        rename_allowed = await can_rename(conn, user["id"])
+        require(
+            rename_allowed or profile.nickname == user["nickname"],
+            "Змінити нік можна після завершення гри",
+        )
         await conn.execute(
             "UPDATE users SET nickname=?,avatar=? WHERE id=?",
             (profile.nickname, profile.avatar, user["id"]),
         )
-    return {**user, **profile.model_dump()}
+    return {**user, **profile.model_dump(), "can_rename": rename_allowed}
 
 
 async def archived(conn, game: str, uid: str):

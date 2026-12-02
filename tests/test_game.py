@@ -109,12 +109,23 @@ def test_classic_end_to_end(scenario):
     app, client, call, _ = scenario
     assert call(1, "POST", "/api/rooms", {}).status_code == 403
     _, url = setup_room(call, stages=3, attempts=3)
+    assert call(0, "GET", "/api/me").json()["can_rename"] is True
+    assert call(0, "PATCH", "/api/me", {"nickname": "Профільний нік", "avatar": 8}).status_code == 200
+    assert action(call, 0, url, "rename", value="Нік у лобі", avatar=9).status_code == 200
     join_and_start(call, url)
+    assert call(0, "GET", "/api/me").json()["can_rename"] is False
+    assert call(0, "PATCH", "/api/me", {"nickname": "Інший нік", "avatar": 8}).status_code == 409
+    assert call(0, "PATCH", "/api/me", {"nickname": "Профільний нік", "avatar": 9}).status_code == 200
+    assert action(call, 0, url, "rename", value="Інший нік").status_code == 409
+    assert call(5, "GET", "/api/me").json()["can_rename"] is True
+    first_player = call(0, "GET", url).json()["players"][0]
+    assert (first_player["nickname"], first_player["avatar"]) == ("Нік у лобі", 9)
     for i in range(5):
         assert action(call, i, url, "text", value=f"private-{i}").status_code == 200
     for i in range(5):
         view = call(i, "GET", url).json()
         assert view["prompt"] == f"private-{(i - 1) % 5}"
+        assert view["attempts_left"] == 3
         assert "chains" not in view and f"private-{i}" not in str(view)
     assert call(5, "GET", url).status_code == 404
     with ThreadPoolExecutor(max_workers=5) as pool:
@@ -131,8 +142,14 @@ def test_classic_end_to_end(scenario):
     assert call(0, "GET", f"/api/images/{first}").content.startswith(b"RIFF")
     assert action(call, 0, url, "generate", model="klein", value="second try").status_code == 200
     await_jobs(app, client)
-    variants = call(0, "GET", url).json()["turn"]["variants"]
+    view = call(0, "GET", url).json()
+    variants = view["turn"]["variants"]
     assert len(variants) == 2 and variants[0]["id"] == first
+    assert view["attempts_left"] == 1
+    assert action(call, 0, url, "generate", model="klein", value="last try").status_code == 200
+    await_jobs(app, client)
+    assert call(0, "GET", url).json()["attempts_left"] == 0
+    assert action(call, 0, url, "generate", model="klein", value="over limit").status_code == 429
     album_image = call(1, "GET", url).json()["turn"]["variants"][0]["id"]
     for i in range(5):
         state = call(i, "GET", url).json()
@@ -162,6 +179,8 @@ def test_classic_end_to_end(scenario):
     assert call(0, "GET", url).json()["phase"] == "revealing"
     assert action(call, 0, url, "reveal", value="+").status_code == 200
     history = call(0, "GET", f"/api/history/{game}").json()
+    assert call(0, "PATCH", "/api/me", {"nickname": "Після гри", "avatar": 9}).status_code == 200
+    assert history["players"][0]["nickname"] == "Нік у лобі"
     assert history["chains"][4][1]["image"] == first
     assert call(0, "PUT", f"/api/favorites/{first}?saved=true").status_code == 200
     assert call(5, "GET", f"/api/history/{game}").status_code == 404
@@ -177,7 +196,9 @@ def test_timeouts_limits_and_disable(scenario):
     join_and_start(call, url, 2)
     assert action(call, 0, url, "generate", model="klein", value="timeout").status_code == 200
     await_jobs(app, client)
-    assert call(0, "GET", url).json()["job"]["error"] == "timeout"
+    failed = call(0, "GET", url).json()
+    assert failed["job"]["error"] == "timeout"
+    assert failed["attempts_left"] == 3
     assert action(call, 0, url, "generate", model="schnell", value="limit").status_code == 200
     await_jobs(app, client)
     assert call(0, "GET", url).json()["job"]["error"] == "rate_limited"

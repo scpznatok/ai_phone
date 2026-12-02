@@ -17,10 +17,17 @@
     audit:{id:number;action:string;target:string;at:number}[]; disk_used:number;
   };
   const accessNames: Record<string,string> = {pending:'Очікує',approved:'Схвалено',rejected:'Відхилено',suspended:'Призупинено'};
+  const sections = [
+    ['users', 'Користувачі'],
+    ['generation', 'Моделі й ліміти'],
+    ['compare', 'Тест моделей'],
+    ['events', 'Журнал'],
+  ] as const;
   const time = (epoch: number) => new Date(epoch * 1000).toLocaleString('uk-UA');
   let data = $state<Dashboard>();
   let limits = $state<Limits>();
   let page = $state(0);
+  let section = $state<(typeof sections)[number][0]>('users');
   let error = $state('');
   let message = $state('');
   let invite = $state('');
@@ -73,27 +80,32 @@
   }
 </script>
 
-<section class="panel">
-  <h1>Адмінпанель</h1>
+<section class="admin-dashboard">
+  <header class="admin-heading"><h1>Адмінпанель</h1><p class="muted">Керуйте доступом до гри та генерацією зображень</p></header>
   {#if error}<p role="alert" class="message error">{error}</p>{/if}
   {#if message}<p role="status" class="message">{message}</p>{/if}
   {#if data && limits}
     <dl class="dashboard-summary">
-      <div><dt>Користувачів</dt><dd>{data.counts.reduce((n,x) => n+x.total,0)}</dd></div>
-      <div><dt>Схвалено</dt><dd>{data.counts.find(r => r.status === 'approved')?.total ?? 0}</dd></div>
-      <div><dt>У кімнатах онлайн</dt><dd>{data.online}</dd></div>
-      <div><dt>Кімнат</dt><dd>{data.rooms.reduce((n,x) => n+x.total,0)}</dd></div>
-      <div><dt>Запитів сьогодні</dt><dd>{data.usage.reduce((n,x) => n+x.today,0)}</dd></div>
-      <div><dt>Запитів за місяць</dt><dd>{data.usage.reduce((n,x) => n+x.total,0)}</dd></div>
-      <div><dt>Успішно / помилки за місяць</dt><dd>{data.usage.find(v => v.state === 'success')?.total ?? 0} / {data.usage.find(v => v.state === 'failed')?.total ?? 0}</dd></div>
-      <div><dt>Оцінка за місяць</dt><dd>${(data.usage.reduce((n,x) => n+x.estimated_micro_usd,0)/1e6).toFixed(4)}</dd></div>
-      <div><dt>Зайнято на диску</dt><dd>{(data.disk_used / 1024**3).toFixed(2)} ГБ</dd></div>
+      <div><dt>Гравці онлайн</dt><dd><strong>{data.online}</strong><small>Кімнат {data.rooms.reduce((n,x) => n+x.total,0)}</small></dd></div>
+      <div><dt>Схвалені користувачі</dt><dd><strong>{data.counts.find(r => r.status === 'approved')?.total ?? 0}</strong><small>Усього {data.counts.reduce((n,x) => n+x.total,0)}</small></dd></div>
+      <div><dt>Запити за сьогодні</dt><dd><strong>{data.usage.reduce((n,x) => n+x.today,0)}</strong><small>За місяць {data.usage.reduce((n,x) => n+x.total,0)}</small></dd></div>
+      <div><dt>Помилки за місяць</dt><dd><strong>{data.usage.find(v => v.state === 'failed')?.total ?? 0}</strong><small>Успішних {data.usage.find(v => v.state === 'success')?.total ?? 0}</small></dd></div>
+      <div><dt>Оцінка витрат за місяць</dt><dd><strong>${(data.usage.reduce((n,x) => n+x.estimated_micro_usd,0)/1e6).toFixed(4)}</strong><small>{(data.disk_used / 1024**3).toFixed(2)} ГБ на диску</small></dd></div>
     </dl>
-    <details open>
-      <summary>Користувачі та запрошення</summary>
-      <button class="secondary" disabled={busy} onclick={() => run(async () => {
-        invite = (await api<{link:string}>('/admin/invites','POST')).link;
-      })}>Створити запрошення на 24 години</button>
+    <div class="admin-layout">
+      <div class="admin-nav" role="group" aria-label="Розділи адмінпанелі">
+        {#each sections as [id, label]}
+          <button type="button" aria-pressed={section === id} onclick={() => section = id}>{label}</button>
+        {/each}
+      </div>
+      <section class="panel admin-content" aria-labelledby="admin-section-title">
+    {#if section === 'users'}
+      <div class="section-heading">
+        <h2 id="admin-section-title">Користувачі та запрошення</h2>
+        <button class="primary" disabled={busy} onclick={() => run(async () => {
+          invite = (await api<{link:string}>('/admin/invites','POST')).link;
+        })}>Створити запрошення на 24 години</button>
+      </div>
       {#if invite}
         <label for="invite-link">Одноразове посилання</label>
         <div class="actions"><input id="invite-link" readonly value={invite} />
@@ -103,7 +115,9 @@
       {/if}
       {#each data.users as account}
         <div class="admin-row">
-          <div><strong>{account.nickname}</strong><small>{accessNames[account.status]}{#if account.role === 'admin'} · Адміністратор{/if}</small></div>
+          <div class="account-name"><span class={'avatar avatar-' + account.avatar} aria-hidden="true"></span><div>
+            <strong>{account.nickname}</strong><small>{accessNames[account.status]}{#if account.role === 'admin'} · Адміністратор{/if}</small>
+          </div></div>
           {#if account.role !== 'admin'}<div class="actions">
             {#if account.status !== 'approved'}<button class="secondary" disabled={busy} onclick={() => change(account.id,'approved')}>Схвалити</button>{/if}
             {#if account.status === 'pending'}<button class="secondary" disabled={busy} onclick={() => change(account.id,'rejected')}>Відхилити</button>{/if}
@@ -111,21 +125,26 @@
             <button class="secondary" disabled={busy} onclick={() => change(account.id)}>Відкликати сесії</button>
           </div>{/if}
         </div>
-      {/each}
+      {:else}<p class="muted">На цій сторінці немає користувачів.</p>{/each}
       <div class="actions">
         {#if page}<button class="secondary" disabled={busy} onclick={() => run(async () => { page--; await load(); })}>Попередня сторінка</button>{/if}
         {#if data.users.length === 100}<button class="secondary" disabled={busy} onclick={() => run(async () => { page++; await load(); })}>Наступна сторінка</button>{/if}
       </div>
-    </details>
-    <details>
-      <summary>Каталог, квоти й бюджет</summary>
+    {:else if section === 'generation'}
+      <h2 id="admin-section-title">Моделі й ліміти</h2>
       <form onsubmit={e => {
         e.preventDefault(); void run(async () => { await api('/admin/limits','PUT',limits); await load(); message = 'Налаштування збережено'; });
+      }} oninvalidcapture={e => {
+        if (e.target instanceof HTMLElement) {
+          const details = e.target.closest('details');
+          if (details) details.open = true;
+        }
       }}>
+        <h3>Квоти й бюджет</h3>
         <div class="settings-grid">{#each Object.entries(limitNames) as [key,name]}
           <label>{name}<input type="number" min={['parallel','rooms','retention'].includes(key) ? 1 : 0} bind:value={limits[key as LimitKey]} required /></label>
         {/each}</div>
-        <fieldset><legend>Провайдери</legend>
+        <fieldset class="provider-list"><legend>Провайдери</legend>
           {#each providers as provider}<label class="check"><input type="checkbox" checked={!limits.providers.includes(provider)}
             onchange={() => toggle('providers',provider)} />{provider}</label>{/each}
         </fieldset>
@@ -133,9 +152,12 @@
         <select id="default-model" bind:value={limits.default}>
           {#each data.models as model}<option value={model.id}>{model.name}</option>{/each}
         </select>
-        {#each data.models as model}
-          <details>
-            <summary>{model.name} · {statuses[model.status] ?? model.status}</summary>
+        <h3>Каталог моделей</h3>
+        <div class="model-list">
+        {#each data.models as model (model.id)}
+          <details class="model-row">
+            <summary><span class="model-name">{model.name}<small>{model.provider}</small></span>
+              <span class="model-status" class:available={['available','cold'].includes(model.status)}>{statuses[model.status] ?? model.status}</span></summary>
             <p class="muted">{model.provider} · {model.remote}</p>
             {#if model.encoder}<p class="muted">{model.encoder}</p>{/if}
             {#if model.stats}<p>{model.stats.successes} успішних з {model.stats.attempts}
@@ -158,11 +180,11 @@
             </div>
           </details>
         {/each}
-        <button class="primary" disabled={busy}>Зберегти каталог і ліміти</button>
+        </div>
+        <div class="admin-save"><button class="primary" disabled={busy}>Зберегти каталог і ліміти</button></div>
       </form>
-    </details>
-    <details>
-      <summary>Порівняти моделі</summary>
+    {:else if section === 'compare'}
+      <h2 id="admin-section-title">Порівняти моделі</h2>
       <form onsubmit={e => {e.preventDefault(); void testModels();}}>
         <label for="probe">Спільний промпт</label><textarea id="probe" bind:value={prompt} required maxlength="1000"></textarea>
         <fieldset><legend>Від однієї до трьох моделей</legend>
@@ -180,8 +202,9 @@
           {#if result.message}<p>{result.message}</p>{/if}
         </div>
       {/each}</div>
-    </details>
-    <details><summary>Останні помилки</summary>
+    {:else}
+    <h2 id="admin-section-title">Журнал</h2>
+    <details open><summary>Останні помилки</summary>
       {#each data.errors as event}<p>{time(event.created)} · {event.model} · {statuses[event.error] ?? event.error}</p>
       {:else}<p>Помилок генерацій ще немає.</p>{/each}
     </details>
@@ -189,14 +212,54 @@
       {#each data.audit as event}<p>{time(event.at)} · {event.action} · {event.target}</p>
       {:else}<p>Записів ще немає.</p>{/each}
     </details>
+    {/if}
+      </section>
+    </div>
   {:else if busy}<p role="status">Завантажуємо статистику…</p>
   {:else}<button class="secondary" onclick={() => run(load)}>Спробувати знову</button>{/if}
 </section>
 
 <style>
-  .dashboard-summary {display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;}
-  .dashboard-summary > div {border-top:1px solid var(--line);padding-top:9px;}
-  dt {color:var(--muted);font-size:.9rem;} dd {margin:0;font-weight:800;}
-  .admin-row {border-top:1px solid var(--line);padding:7px 0;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}
-  small {display:block;} #invite-link {flex:1;min-width:220px;}
+  .admin-heading h1 {font-size:2.4rem;margin-bottom:6px;}
+  .dashboard-summary {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));margin:24px 0;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden;}
+  .dashboard-summary > div {padding:14px;background:var(--surface);}
+  dt {color:var(--muted);font-size:.85rem;}
+  dd {margin:2px 0;font-variant-numeric:tabular-nums;}
+  dd strong {font:750 1.55rem/1.2 var(--display);}
+  .admin-layout {display:grid;grid-template-columns:185px minmax(0,1fr);gap:20px;align-items:start;}
+  .admin-nav {display:grid;gap:4px;padding:6px;border-radius:12px;background:var(--hero);}
+  .admin-nav button {justify-content:start;background:transparent;font-weight:800;}
+  .admin-nav button:hover {background:var(--surface);}
+  .admin-nav button[aria-pressed=true] {background:var(--top);color:var(--top-ink);}
+  .admin-content h2 {font-size:1.55rem;}
+  .section-heading {display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px;}
+  .section-heading h2 {margin:0;}
+  .admin-row {border-top:1px solid var(--line);padding:14px 0;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}
+  .admin-row .actions {margin:0;}
+  .account-name {display:flex;align-items:center;gap:10px;min-width:0;overflow-wrap:anywhere;}
+  small {display:block;}
+  #invite-link {flex:1 1 180px;min-width:0;}
+  h3 {margin:22px 0 8px;font:750 1.08rem var(--display);}
+  .provider-list {display:flex;flex-wrap:wrap;gap:0 18px;margin:14px 0;}
+  .model-list {margin-top:8px;border:1px solid var(--line);border-radius:12px;padding:0 12px;}
+  .model-row {margin:0;padding:7px 0;}
+  .model-row:first-child {border-top:0;}
+  .model-row summary {display:grid;grid-template-columns:9px minmax(0,1fr) minmax(0,auto);align-items:center;gap:8px;min-height:50px;padding:6px 0;}
+  .model-row summary::-webkit-details-marker {display:none;}
+  .model-row summary::before {content:"";width:6px;height:6px;border-right:2px solid;border-top:2px solid;rotate:45deg;}
+  .model-row[open] summary::before {rotate:135deg;}
+  .model-name {overflow-wrap:anywhere;}
+  .model-name small {font-size:.74rem;}
+  .model-status {max-width:16ch;border-radius:7px;padding:4px 8px;font-size:.77rem;background:var(--bg);color:var(--muted);text-align:center;}
+  .model-status.available {background:var(--mint);color:#123a32;}
+  .admin-save {display:flex;justify-content:end;margin-top:18px;}
+  @media (max-width:760px) {
+    .admin-layout {grid-template-columns:minmax(0,1fr);gap:10px;}
+    .admin-nav {grid-template-columns:repeat(2,minmax(0,1fr));}
+    .admin-nav button {justify-content:center;padding-inline:7px;}
+    .dashboard-summary {grid-template-columns:repeat(2,minmax(0,1fr));}
+    .dashboard-summary > div:last-child {grid-column:1/-1;}
+    .admin-save button {width:100%;}
+    .admin-heading h1 {font-size:2rem;}
+  }
 </style>

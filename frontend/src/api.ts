@@ -1,15 +1,15 @@
 export type Mode = 'classic' | 'evolution' | 'chaos' | 'same' | 'guess' | 'battle';
 export const modes: Record<Mode, [string, string]> = {
-  classic: ['Classic AI', 'Напишіть фразу. Створіть картинку. Опишіть те, що отримали.'],
-  evolution: ['AI Evolution', 'Змінюйте одне зображення по черзі.'],
-  chaos: ['AI Chaos', 'На кожному ході додавайте нову абсурдну деталь.'],
-  same: ['Same Prompt', 'Одна фраза на всіх. У кожного своя картинка.'],
-  guess: ['Guess AI', 'Спробуйте відгадати початкову фразу за зображенням.'],
-  battle: ['AI Battle', 'Створюйте зображення на спільну тему й голосуйте.'],
+  classic: ['Класика', 'Фраза стає картинкою, а здогадка стає завданням для наступної картинки.'],
+  evolution: ['Еволюція', 'Змінюйте одне зображення по черзі.'],
+  chaos: ['Хаос', 'На кожному ході додавайте нову абсурдну деталь.'],
+  same: ['Спільний промпт', 'Одна фраза на всіх. У кожного своя картинка.'],
+  guess: ['Вгадай фразу', 'Відгадайте початкову фразу за зображенням.'],
+  battle: ['Битва картинок', 'Створюйте зображення на спільну тему й голосуйте.'],
 };
 export const phases: Record<string, string> = {
   lobby: 'Кімната', starting: 'Гра починається', writing: 'Напишіть фразу', describing: 'Опишіть зображення',
-  guessing: 'Вгадайте фразу', generating: 'Створіть зображення', editing: 'Змініть зображення',
+  guessing: 'Вгадайте фразу', generating: 'Згенеруйте картинку', editing: 'Змініть зображення',
   voting: 'Голосування', revealing: 'Фінальний показ', finished: 'Підсумки гри',
 };
 export const statuses: Record<string, string> = {
@@ -23,6 +23,7 @@ export const statuses: Record<string, string> = {
 };
 
 export type User = { id: string; nickname: string; avatar: number; role: 'player'|'admin'; status: string };
+export type ProfileUser = User & { can_rename:boolean };
 export type Player = Pick<User, 'id'|'nickname'|'avatar'> & { ready?: boolean; online?: boolean };
 export type Config = { mode: Mode; capacity: number; stages: number; attempts: number; topic: string;
   write_seconds: number; image_seconds: number; vote_seconds: number; models: string[] };
@@ -34,7 +35,8 @@ export type Step = { author: string; text: string|null; image: string|null; mode
 export type Variant = { id: string; model: string; prompt: string };
 export type Room = { code:string; version:number; phase:string; host:string; settings:Config;
   players:Player[]; deadline:number|null; now:number; game?:string; stage?:number; total?:number; done?:number;
-  prompt?:string; input_image?:string; turn?:{done:boolean; selected?:string; variants?:Variant[]; text?:string|null};
+  prompt?:string; input_image?:string; attempts_left?:number|null;
+  turn?:{done:boolean; selected?:string; variants?:Variant[]; text?:string|null};
   translation?:boolean; job?:{id:string;state:string;error?:string}; options?:{image:string;model:string}[];
   chains?:Step[][]; reveal_players?:Player[]; reveal?:number; album_size?:number; auto?:boolean; reactions?:Record<string,number>;
   votes?:Record<string,number>; models:Model[] };

@@ -173,14 +173,14 @@
       "refersTo": "input",
       "description": "Паперове поле для фрази або промпта.",
       "html": "<label class=\"ds-label\" for=\"ds-prompt\">Промпт</label><textarea class=\"ds-input\" id=\"ds-prompt\" rows=\"3\"></textarea>",
-      "css": ".ds-label{font:550 16px/1.55 'Manrope Variable',system-ui,sans-serif;font-weight:790;color:var(--text);display:block}.ds-input{font:550 16px/1.55 'Manrope Variable',system-ui,sans-serif;font-size:1.08rem;display:block;width:100%;max-width:100%;min-height:44px;padding:8px 11px;border:1px solid #8868b5;border-radius:8px;background:var(--paper);color:var(--text);margin-top:4px;resize:vertical}.ds-input:focus-visible{outline:3px solid var(--signal);outline-offset:3px}"
+      "css": ".ds-label{font:550 16px/1.55 'Manrope Variable',system-ui,sans-serif;font-weight:790;color:var(--text);display:block}.ds-input{font:550 16px/1.55 'Manrope Variable',system-ui,sans-serif;font-size:1.08rem;display:block;width:100%;max-width:100%;min-height:44px;padding:8px 11px;border:1px solid #887f71;border-radius:8px;background:var(--paper);color:var(--text);margin-top:4px;resize:vertical}.ds-input:focus-visible{outline:3px solid var(--signal);outline-offset:3px}"
     },
     {
       "name": "Верхня навігація",
       "kind": "nav",
-      "description": "Світлі пункти на фіолетовій поверхні.",
+      "description": "Світлі пункти на темно-зеленій поверхні.",
       "html": "<nav class=\"ds-nav\" aria-label=\"Головна навігація\"><button class=\"ds-current\">Грати</button><button>Історія</button><button>Профіль</button></nav>",
-      "css": ".ds-nav{display:flex;align-items:center;flex-wrap:wrap;gap:10px;background:var(--top);padding:13px 15px}.ds-nav button{font:550 16px/1.55 'Manrope Variable',system-ui,sans-serif;min-height:44px;padding:8px 15px;border:1px solid transparent;border-radius:9px;cursor:pointer;text-align:center;background:transparent;color:var(--top-ink)}.ds-nav .ds-current{background:#573488;color:#fff8ff}.ds-nav button:hover:not(:disabled){filter:brightness(.95)}.ds-nav button:focus-visible{outline:3px solid #e8c8fe;outline-offset:3px}"
+      "css": ".ds-nav{display:flex;align-items:center;flex-wrap:wrap;gap:10px;background:var(--top);padding:13px 15px}.ds-nav button{font:550 16px/1.55 'Manrope Variable',system-ui,sans-serif;min-height:44px;padding:8px 15px;border:1px solid transparent;border-radius:9px;cursor:pointer;text-align:center;background:transparent;color:var(--top-ink)}.ds-nav .ds-current{background:#31554b;color:#fff8e8}.ds-nav button:hover:not(:disabled){filter:brightness(.95)}.ds-nav button:focus-visible{outline:3px solid #b2efc8;outline-offset:3px}"
     },
     {
       "name": "Робоча панель",
@@ -208,10 +208,10 @@
   ],
   "narrative": {
     "northStar": "Спільна гра з фразами й зображеннями",
-    "overview": "Стартовий екран оформлений як радіостанція: бірюзове тло, аватари-рації, коралова панель правил і бурштинова кнопка. Створення кімнати та вхід за кодом використовують спільну форму. Ігрові екрани використовують фіолетову навігацію та світлі поля для фраз.",
+    "overview": "Темно-зелена навігація, теплі паперові поля й бурштинові кнопки об’єднують гру. На старті ілюстрація телефону пояснює правила, а вибрана тваринка показує, як гравця побачать друзі.",
     "keyCharacteristics": [
       "Насичені заголовки Rubik і читабельний основний текст Manrope",
-      "Бірюзова радіостанція на старті, м'ятні перемикачі та паперові поля фраз у грі",
+      "М’ятний вибір, бурштинові дії й паперові поля фраз",
       "Окреме компонування поточного ходу й фінального альбому",
       "Видимий фокус, текстові статуси та перебудова на вузькому екрані"
     ],

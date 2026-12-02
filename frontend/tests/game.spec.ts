@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('двоє гравців завершують Classic AI після перепідключення', async ({browser, request}) => {
+test('двоє гравців завершують Класику після перепідключення', async ({browser, request}) => {
   const origin = 'http://127.0.0.1:5173';
   const {tokens} = await (await request.get('/api/test-fixture')).json() as {tokens:string[]};
   const host = await browser.newContext();
@@ -27,30 +27,55 @@ test('двоє гравців завершують Classic AI після пер�
     if (process.env.AI_PHONE_CAPTURE === '1') {
       await first.screenshot({path:'test-results/lobby-desktop.png', fullPage:true});
     }
-    await first.getByRole('button',{name:/AI Chaos/}).click();
-    await expect(second.getByText('AI Chaos',{exact:true})).toBeVisible();
-    await first.getByRole('button',{name:/Classic AI/}).click();
-    await expect(second.getByText('Classic AI',{exact:true})).toBeVisible();
+    await first.getByRole('button',{name:/Хаос/}).click();
+    await expect(second.getByText('Хаос',{exact:true})).toBeVisible();
+    await first.getByRole('button',{name:/Класика/}).click();
+    await expect(second.getByText('Класика',{exact:true})).toBeVisible();
     await first.getByRole('button',{name:'Почати гру',exact:true}).click();
     await expect(second.getByRole('heading',{name:'Гра починається'})).toBeVisible();
+    const accountTab = await host.newPage();
+    await accountTab.goto('/');
+    await expect(accountTab.getByLabel('Ігровий нік')).toBeDisabled();
+    await accountTab.getByRole('button', {name:'Профіль'}).click();
+    await expect(accountTab.getByLabel('Ігровий нік')).toBeDisabled();
+    await expect(accountTab.getByLabel('Аватар', {exact:true})).toBeEnabled();
+    await accountTab.close();
     await first.getByLabel('Початкова фраза').fill('Видра ремонтує місяць');
     await second.getByLabel('Початкова фраза').fill('Трамвай через океан');
     await first.getByRole('button',{name:'Готово',exact:true}).click();
-    await first.getByRole('button',{name:'Змінити хід'}).click();
+    const change = first.getByRole('button',{name:'Змінити',exact:true});
+    await expect(change).toBeFocused();
+    await expect(first.locator('.turn-work')).toHaveAttribute('inert', '');
+    await change.press('Enter');
+    await expect(first.getByLabel('Початкова фраза')).toBeFocused();
     await expect(first.getByLabel('Початкова фраза')).toHaveValue('Видра ремонтує місяць');
     await first.getByRole('button',{name:'Готово',exact:true}).click();
     await second.getByRole('button',{name:'Готово',exact:true}).click();
-    await expect(first.getByLabel('Опис для генерації')).toHaveValue('Трамвай через океан');
-    await expect(second.getByLabel('Опис для генерації')).toHaveValue('Видра ремонтує місяць');
+    await expect(first.locator('.round-prompt')).toHaveText('Трамвай через океан');
+    await expect(first.getByLabel('Модель', {exact:true}).locator('option')).toHaveText(['FLUX Klein', 'FLUX Schnell']);
+    await expect(second.locator('.round-prompt')).toHaveText('Видра ремонтує місяць');
     await second.reload();
-    await expect(second.getByLabel('Опис для генерації')).toHaveValue('Видра ремонтує місяць');
+    await expect(second.locator('.round-prompt')).toHaveText('Видра ремонтує місяць');
+    await expect(second.getByLabel('Опис для генерації')).toHaveValue('');
     for (const page of [first, second]) {
+      await expect(page.getByText('Залишилось спроб: 3')).toBeVisible();
+      await page.getByLabel('Опис для генерації').fill('Яскрава листівка про космос');
       await page.getByRole('button',{name:'Згенерувати',exact:true}).click();
       await expect(page.getByRole('img',{name:'Вибране зображення для цього ходу'})).toBeVisible();
+      await expect(page.getByText('Залишилось спроб: 2')).toBeVisible();
       if (page === first && process.env.AI_PHONE_CAPTURE === '1') {
         await page.screenshot({path:'test-results/turn-desktop.png', fullPage:true});
       }
-      await page.getByRole('button',{name:'Готово',exact:true}).click();
+      await page.getByRole('button',{name:'Далі',exact:true}).click();
+      if (page === first) {
+        await expect(change).toBeVisible();
+        await expect(first.locator('.creation-canvas img')).toBeVisible();
+        await expect(first.locator('.turn-work')).toHaveAttribute('inert', '');
+        await change.click();
+        await expect(first.getByLabel('Опис для генерації')).toHaveValue('Яскрава листівка про космос');
+        await expect(first.getByText('Залишилось спроб: 2')).toBeVisible();
+        await first.getByRole('button',{name:'Далі',exact:true}).click();
+      }
     }
     await expect(second.getByRole('heading',{name:'Фінальний показ'})).toBeVisible();
     await expect(second.getByText('Хост відкриє перший альбом.')).toBeVisible();
@@ -73,7 +98,7 @@ test('двоє гравців завершують Classic AI після пер�
     await expect(second.getByRole('heading',{name:'Гравець 1'})).toBeVisible();
     await second.getByRole('button',{name:'Історія'}).click();
     await expect(second.getByRole('heading',{name:'Історія ігор'})).toBeVisible();
-    await second.getByRole('button',{name:/Classic AI/}).click();
+    await second.getByRole('button',{name:/Класика/}).click();
     await second.getByText('Ланцюжок 1',{exact:true}).click();
     await expect(second.getByText('Видра ремонтує місяць',{exact:true}).first()).toBeVisible();
     const overflow = await second.evaluate(() => document.documentElement.scrollWidth > innerWidth);
@@ -109,10 +134,17 @@ test('вхід із клавіатури й мобільна ширина', asyn
   await page.goto('/');
   await expect(page.getByRole('heading',{name:'Передай ідею далі'})).toBeVisible();
   await page.keyboard.press('Tab');
+  const sound = page.getByRole('button', { name: 'Звукові ефекти' });
+  await expect(sound).toBeFocused();
+  await sound.press('Space');
+  await expect(sound).toHaveAttribute('aria-pressed', 'false');
+  await page.keyboard.press('Tab');
   await expect(page.getByLabel('Тема оформлення')).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link',{name:'Увійти через Telegram'})).toBeFocused();
   await page.getByLabel('Тема оформлення').selectOption('dark');
+  await page.reload();
+  await expect(sound).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
   if (process.env.AI_PHONE_CAPTURE === '1') await page.screenshot({path:'test-results/login-mobile.png'});

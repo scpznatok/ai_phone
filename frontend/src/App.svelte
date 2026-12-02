@@ -1,10 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api, ApiError, collage, imageUrl, modes, phases, statuses, type Config, type HistoryRow, type Room, type SavedGame, type User } from './api';
+  import { api, ApiError, collage, imageUrl, modes, phases, statuses, type Config, type HistoryRow, type ProfileUser, type Room, type SavedGame } from './api';
   import Settings from './RoomSettings.svelte';
   import Chain from './Chain.svelte';
   import Admin from './Admin.svelte';
   import partyPhone from './assets/party-phone.webp';
+  import { gameSounds } from './sounds';
 
   const defaults: Config = {mode:'classic',capacity:20,stages:20,attempts:3,topic:'',
     write_seconds:45,image_seconds:120,vote_seconds:30,models:[]};
@@ -12,7 +13,7 @@
   let brand = $state('AI Phone');
   let login = $state(false);
   let loading = $state(true);
-  let user = $state<User>();
+  let user = $state<ProfileUser>();
   let room = $state<Room>();
   let history = $state<HistoryRow[]>([]);
   let saved = $state<SavedGame>();
@@ -23,7 +24,8 @@
   let guideIndex = $state(0);
   let joinByCode = $state(false);
   const entryScreen = $derived(!loading && (!user || (user.status === 'approved' && screen === 'menu')));
-  const avatars = ['М’ятна рація', 'Жовта рація', 'Коралова рація', 'Синя рація', 'М’ятна рація на бузковому', 'Жовта рація на персиковому', 'Коралова рація на бірюзовому', 'Синя рація на сірому'];
+  const avatars = ['Жабка', 'Капібара', 'Голуб', 'Кролик', 'Рудий кіт', 'Гусак', 'Порося', 'Акула', 'Єнот', 'Руда панда'];
+  const textLimit = 1000;
   const guide = [
     ['Вигадай фразу', 'Кожен пише коротку фразу й передає її іншому гравцеві.'],
     ['Згенеруй картинку', 'Вибери модель і перетвори чужу фразу на зображення.'],
@@ -32,6 +34,8 @@
   ];
   let online = $state(false);
   let theme = $state(localStorage.getItem('ai-phone-theme') ?? 'auto');
+  let soundOn = $state(localStorage.getItem('ai-phone-sound') !== 'off');
+  const sounds = gameSounds();
   const link = new URLSearchParams(location.hash.slice(1));
   const invite = link.get('invite') ?? '';
   const invitation = roomLinkCode();
@@ -54,6 +58,12 @@
   let selectedChain = $state(0);
   let albumAuto = $state(false);
   let albumReverse = $state(false);
+  let workArea = $state<HTMLDivElement>();
+  let changeButton = $state<HTMLButtonElement>();
+  let editor = $state<HTMLTextAreaElement>();
+  let focusChange = $state(false);
+  let focusEditor = $state(false);
+  let warnedTurn = '';
   const available = $derived(room?.models.filter(m =>
     ['available','cold'].includes(m.status) && (room?.phase !== 'editing' || m.editing)) ?? []);
   const seconds = $derived(room?.deadline ? Math.max(0, Math.ceil(room.deadline - now - offset)) : 0);
@@ -80,9 +90,42 @@
       clearInterval(timer);
       cancelSocket?.();
       window.removeEventListener('hashchange', followRoomLink);
+      void sounds.close()?.catch(reportAudioError);
     };
   });
   $effect(() => { document.documentElement.dataset.theme = theme; localStorage.setItem('ai-phone-theme', theme); });
+  $effect(() => {
+    if (room?.turn && !room.turn.done && room.phase !== 'voting' && seconds === 5 && warnedTurn !== turnKey) {
+      warnedTurn = turnKey;
+      playSound('hurry');
+    }
+  });
+  $effect(() => {
+    if (focusChange && changeButton && !busy) {
+      changeButton.focus();
+      focusChange = false;
+    }
+    if (focusEditor && editor && room?.turn && !room.turn.done) {
+      editor.focus();
+      focusEditor = false;
+    }
+  });
+
+  function reportAudioError(error: unknown) {
+    console.warn('Звук AI Phone недоступний', error);
+  }
+  function unlockSound() {
+    if (soundOn) void sounds.enable().catch(reportAudioError);
+  }
+  function toggleSound() {
+    soundOn = !soundOn;
+    localStorage.setItem('ai-phone-sound', soundOn ? 'on' : 'off');
+    if (soundOn) void sounds.enable().then(() => playSound('result')).catch(reportAudioError);
+    else sounds.mute();
+  }
+  function playSound(cue: Parameters<typeof sounds.play>[0]) {
+    if (soundOn && !document.hidden) sounds.play(cue);
+  }
 
   function roomLinkCode() {
     const code = new URLSearchParams(location.hash.slice(1)).get('room')?.toUpperCase();
@@ -96,7 +139,7 @@
       brand = info.name;
       document.title = brand;
       login = info.login;
-      user = await api<User>('/me').catch((e:unknown) => {
+      user = await api<ProfileUser>('/me').catch((e:unknown) => {
         if (e instanceof ApiError && e.status === 401) return undefined;
         throw e;
       });
@@ -157,16 +200,34 @@
           config.mode = next.settings.mode;
         }
         const key = [code,next.game,next.stage,next.phase].join('/');
+        const before = room;
+        const currentFocus = document.activeElement;
         if (turnKey !== key) {
+          if (before && next.phase !== 'lobby') playSound(next.phase === 'revealing' ? 'album' : 'round');
           turnKey = key;
+          focusChange = false;
+          focusEditor = false;
           if (next.phase === 'finished') selectedChain = 0;
-          draft = next.turn?.text ?? next.prompt ?? '';
+          const variants = next.turn?.variants;
+          const previousDraft = variants?.find(variant => variant.id === next.turn?.selected) ?? variants?.at(-1);
+          draft = next.turn?.text ?? previousDraft?.prompt ?? (next.settings.mode === 'classic' ? '' : next.prompt ?? '');
           if (next.phase === 'revealing') {
             albumAuto = false;
             albumReverse = false;
           }
           translate = false;
           if (next.phase === 'lobby') config = structuredClone(next.settings);
+        } else if (before?.turn && next.turn && before.turn.done !== next.turn.done) {
+          if (next.turn.done) {
+            focusChange = next.phase !== 'voting' &&
+              (!!workArea?.contains(currentFocus) || currentFocus === document.body);
+          }
+        } else if (before && next.job?.state === 'success' &&
+          (before.job?.id !== next.job.id || before.job?.state !== 'success')) {
+          playSound('result');
+        } else if (before?.phase === 'revealing' && next.phase === 'revealing' &&
+          (next.reveal !== before.reveal || next.chains?.[next.reveal ?? 0]?.length !== before.chains?.[before.reveal ?? 0]?.length)) {
+          playSound('result');
         }
         const choices = next.models.filter(m => ['available','cold'].includes(m.status) &&
           (next.phase !== 'editing' || m.editing));
@@ -198,6 +259,10 @@
     connect();
   }
   async function go(target: string) {
+    if (user && ['menu', 'profile'].includes(target)) {
+      user = await api<ProfileUser>('/me');
+      if (!user.can_rename) entryName = user.nickname;
+    }
     sequence++;
     cancelSocket?.();
     activeCode = '';
@@ -211,11 +276,14 @@
   }
   async function act(kind: string, fields: object = {}) {
     const active = room;
+    const actingTurn = turnKey;
     if (!active || !online) return;
     await run(async () => {
       await api('/rooms/' + active.code + '/action', 'POST', {
         kind, game:active.game, stage:active.stage, version:active.version, ...fields,
       });
+      if (kind === 'resume' && actingTurn === turnKey) focusEditor = true;
+      if (['text', 'confirm', 'vote'].includes(kind)) playSound('ready');
       if (kind === 'leave') await go('menu');
     });
   }
@@ -224,7 +292,7 @@
     const nickname = entryName.trim();
     if (!nickname) throw new Error('Введіть ігровий нік');
     if (user && (user.nickname !== nickname || user.avatar !== entryAvatar)) {
-      user = await api<User>('/me', 'PATCH', {nickname, avatar:entryAvatar});
+      user = await api<ProfileUser>('/me', 'PATCH', {nickname, avatar:entryAvatar});
       entryName = user.nickname;
     }
   }
@@ -250,6 +318,8 @@
     });
   }
 </script>
+
+<svelte:window onclick={unlockSound} />
 
 {#snippet howToPlay()}
   <aside class="start-guide" aria-labelledby="guide-title">
@@ -286,7 +356,13 @@
     </div>
     <div>
       <label for="entry-name">Ігровий нік</label>
-      <input id="entry-name" bind:value={entryName} maxlength="32" required autocomplete="nickname" />
+      <input id="entry-name" bind:value={entryName} maxlength="32" required autocomplete="nickname"
+        disabled={user?.can_rename === false} aria-describedby={user?.can_rename === false ? 'entry-name-locked' : undefined} />
+      {#if user?.can_rename === false}<small id="entry-name-locked">Нік можна змінити після гри</small>{/if}
+      <label for="entry-avatar-choice">Аватар</label>
+      <select id="entry-avatar-choice" bind:value={entryAvatar}>
+        {#each avatars as avatar, index}<option value={index}>{avatar}</option>{/each}
+      </select>
     </div>
   </div>
 {/snippet}
@@ -307,13 +383,18 @@
         {#if user.role === 'admin'}<button class:current={screen === 'admin'} onclick={() => navig('admin')}>Адмінпанель</button>{/if}
       </nav>
     {/if}
-    <label class="theme"><span class="visually-hidden">Тема оформлення</span>
-      <select bind:value={theme}><option value="auto">Системна</option><option value="light">Світла</option><option value="dark">Темна</option></select>
-    </label>
+    <div class="top-tools">
+      <button class="sound-toggle" type="button" aria-label="Звукові ефекти" aria-pressed={soundOn} onclick={toggleSound}>
+        <span class="sound-icon" class:muted-sound={!soundOn} aria-hidden="true"></span><span>Звук</span>
+      </button>
+      <label class="theme"><span class="visually-hidden">Тема оформлення</span>
+        <select bind:value={theme}><option value="auto">Системна</option><option value="light">Світла</option><option value="dark">Темна</option></select>
+      </label>
+    </div>
   </div>
 </header>
 
-<main class:entry-page={entryScreen}>
+<main class:entry-page={entryScreen} class:room-page={screen === 'room'}>
   {#if error}<p role="alert" class="message error">{error}</p>{/if}
   {#if notice}<p role="status" class="message">{notice}</p>{/if}
   {#if loading}
@@ -391,18 +472,21 @@
     </div>
   {:else if screen === 'profile'}
     <form class="panel narrow" onsubmit={e => {e.preventDefault(); void run(async () => {
-      user = await api<User>('/me','PATCH',profile);
+      user = await api<ProfileUser>('/me','PATCH',profile);
       entryName = user.nickname;
       entryAvatar = user.avatar;
       notice = 'Профіль збережено';
     });}}>
       <h1>Ігровий профіль</h1>
-      <label for="nickname">Ігровий нік</label><input id="nickname" bind:value={profile.nickname} maxlength="32" required />
+      <label for="nickname">Ігровий нік</label><input id="nickname" bind:value={profile.nickname} maxlength="32" required
+        disabled={!user.can_rename} aria-describedby={!user.can_rename ? 'profile-name-locked' : undefined} />
+      {#if !user.can_rename}<p id="profile-name-locked" class="muted">Нік можна змінити після гри</p>{/if}
+      <div class="profile-avatar"><span class={'avatar avatar-' + profile.avatar} aria-hidden="true"></span><div>
       <label for="avatar">Аватар</label><select id="avatar" bind:value={profile.avatar}>
         {#each avatars as avatar, i}
           <option value={i}>{avatar}</option>
         {/each}
-      </select>
+      </select></div></div>
       <div class="actions"><button class="primary" disabled={busy}>Зберегти</button>
         <button class="secondary" type="button" onclick={() => run(async () => { await api('/auth/logout','POST'); await boot(); })}>Вийти</button></div>
     </form>
@@ -474,8 +558,8 @@
           </aside>
         {:else if current.phase === 'lobby'}
         <aside class="panel roster">
-          <div class="roster-title"><h2>Гравці</h2><span class="code" aria-label={'Код кімнати ' + current.code}>{current.code}</span></div>
-          {#if current.done !== undefined && !['revealing','finished'].includes(current.phase)}<p class="muted">Готові · {current.done} / {current.players.length}</p>{/if}
+          <div class="roster-title"><h2>Гравці</h2><span class="muted">{current.players.length} / {current.settings.capacity}</span></div>
+          <div class="room-code"><span>Код кімнати</span><span class="code">{current.code}</span></div>
           <ul>{#each current.players as p (p.id)}
             <li><span class={'avatar avatar-' + p.avatar}>{p.nickname.slice(0,1).toUpperCase()}</span>
               <div><strong>{p.nickname}</strong><small>{p.id === current.host ? 'Хост' : p.ready ? 'Готовий' : p.online ? 'У кімнаті' : 'Не в мережі'}</small></div>
@@ -493,7 +577,9 @@
               const fields = new FormData(e.currentTarget); void act('rename',{value:fields.get('nickname'),avatar:Number(fields.get('avatar'))});
             }}>
               <label>Нік <input name="nickname" maxlength="32" value={current.players.find(p => p.id === user?.id)?.nickname} required /></label>
-              <label>Колір аватара <select name="avatar" value={current.players.find(p => p.id === user?.id)?.avatar}><option value={0}>Зелений</option><option value={1}>Синій</option><option value={2}>Рожевий</option><option value={3}>Жовтий</option><option value={4}>Фіолетовий</option><option value={5}>Помаранчевий</option><option value={6}>Бірюзовий</option><option value={7}>Сірий</option></select></label>
+              <label>Аватар <select name="avatar" value={current.players.find(p => p.id === user?.id)?.avatar}>
+                {#each avatars as avatar, i}<option value={i}>{avatar}</option>{/each}
+              </select></label>
               <button class="secondary" disabled={!online || busy}>Зберегти</button>
             </form>
           </details>
@@ -502,16 +588,16 @@
         {/if}
         <section class="panel stage">
           <div class="stage-header"><div>
+            <div class="stage-meta">{modes[current.settings.mode][0]}{#if current.stage !== undefined && current.total && !['revealing','finished'].includes(current.phase)} <span>Раунд {current.stage+1} із {current.total}</span>{/if}</div>
             {#if current.phase !== 'writing' && current.phase !== 'starting'}
               <h1>{phases[current.phase]}</h1>
             {/if}
-            <div class="stage-meta">{modes[current.settings.mode][0]}{#if current.stage !== undefined && current.total && !['revealing','finished'].includes(current.phase)} <span>Раунд {current.stage+1} із {current.total}</span>{/if}</div>
           </div>
           {#if current.done !== undefined && !isAlbum}
-            <span class="muted done-count">Готові {current.done} із {current.players.length}</span>
+            <span class="muted done-count">Готові&nbsp;{current.done}/{current.players.length}</span>
           {/if}
           {#if current.deadline && current.phase !== 'starting'}
-            <span class="timer" aria-label="Таймер">{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,'0')}</span>
+            <span class="timer" class:timer-low={seconds <= 10} role="timer" aria-label="Час раунду">{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,'0')}</span>
           {/if}</div>
           {#if current.phase === 'starting'}
             <div class="start-countdown">
@@ -526,20 +612,26 @@
                 {#each Object.entries(modes) as [id, preset] (id)}
                   <button class="secondary preset" aria-pressed={id === current.settings.mode} disabled={!online || busy}
                     onclick={() => act('configure',{settings:{...current.settings, mode:id}})}>
-                    <strong>{preset[0]}</strong><small>{preset[1]}</small>
+                    <span class={'mode-illustration mode-' + id} aria-hidden="true"></span>
+                    <span class="preset-copy"><strong>{preset[0]}</strong><small>{preset[1]}</small></span>
                   </button>
                 {/each}
               </div>
             {:else}
-              <p>{modes[current.settings.mode][1]}</p>
+              <div class="guest-mode">
+                <span class={'mode-illustration mode-' + current.settings.mode} aria-hidden="true"></span>
+                <p>{modes[current.settings.mode][1]}</p>
+              </div>
             {/if}
             {#if !isHost}<p class="lobby-wait" role="status">Хост запустить гру для всіх.</p>{/if}
             <div class="actions round-actions">
               <button class="secondary" onclick={copyRoom}>Запросити друзів</button>
               {#if isHost}
                 {@const minimum = current.settings.mode === 'guess' ? 3 : 2}
-                <button class="primary" disabled={!online || busy || current.players.length < minimum} onclick={() => act('start')}>Почати гру</button>
-                {#if current.players.length < minimum}<span class="muted">Потрібно гравців: {minimum}</span>{/if}
+                {@const needsTopic = ['same', 'battle'].includes(current.settings.mode) && !current.settings.topic}
+                <button class="primary" disabled={!online || busy || needsTopic || current.players.length < minimum} onclick={() => act('start')}>Почати гру</button>
+                {#if needsTopic}<span class="muted">Збережіть тему в налаштуваннях</span>
+                {:else if current.players.length < minimum}<span class="muted">Потрібно гравців: {minimum}</span>{/if}
               {:else}
                 <button class="secondary" disabled={!online || busy} onclick={() => act('ready')}>
                   {current.players.find(p => p.id === user?.id)?.ready ? 'Скасувати готовність' : 'Я готовий'}
@@ -643,31 +735,29 @@
                 </div>
               </div>
             {/if}
-          {:else if current.turn?.done}
-            {#if current.phase === 'writing'}<h1>{phases.writing}</h1>{/if}
-            {#if isImageTurn && current.turn.selected}
-              <img class="reference submitted-image" src={imageUrl(current.turn.selected)} alt="Зображення, яке ви надіслали" />
-            {:else if current.turn.text}
-              <blockquote class="round-prompt">{current.turn.text}</blockquote>
-            {/if}
-            <p role="status" class="message">Хід надіслано. Чекаємо на решту гравців.</p>
-            {#if current.phase !== 'voting'}
-              <div class="round-actions">
-                <button class="secondary" disabled={!online || busy} onclick={() => act('resume')}>Змінити хід</button>
-              </div>
-            {/if}
-          {:else if current.phase === 'voting'}
-            <p>Виберіть зображення, за яке хочете проголосувати.</p>
-            <div class="results">{#each current.options ?? [] as item}
-              <div><img src={imageUrl(item.image)} alt="Зображення для голосування" />
-                <button class="secondary" disabled={!online || busy} onclick={() => act('vote',{value:item.image})}>Голосувати</button></div>
-            {/each}</div>
           {:else}
+            {@const locked = current.turn?.done ?? false}
+            <div class="turn-board">
+            <div class="turn-work" class:locked inert={locked} bind:this={workArea}>
+            {#if current.phase === 'voting'}
+              {#if current.options?.length}
+                <p>Виберіть зображення, за яке хочете проголосувати.</p>
+                <div class="results">{#each current.options as item}
+                  <div><img src={imageUrl(item.image)} alt="Зображення для голосування" />
+                    <button class="secondary" disabled={!online || busy} onclick={() => act('vote',{value:item.image})}>Голосувати</button></div>
+                {/each}</div>
+              {:else}<p>Немає зображень для голосування.</p>{/if}
+            {:else}
             {#if current.phase === 'editing' && current.settings.mode === 'chaos'}<p>Додайте до сцени одну абсурдну деталь.</p>{/if}
             {#if !current.input_image && ['editing','describing','guessing'].includes(current.phase)}
               <p class="message">{current.phase === 'editing' ? 'Зображення ще немає. Створіть сцену за власним промптом.' : 'У попередньому ході зображення не з’явилося.'}</p>
             {/if}
-            {#if current.prompt}<blockquote class="round-prompt">{current.prompt}</blockquote>{/if}
+            {#if current.prompt}
+              <div class="round-source">
+                <span>{(current.stage ?? 0) > 0 ? 'Фраза з попереднього ходу' : 'Спільна тема'}</span>
+                <blockquote class="round-prompt">{current.prompt}</blockquote>
+              </div>
+            {/if}
             {#if isImageTurn}
               {@const variants = current.turn?.variants ?? []}
               {@const chosen = variants.find(item => item.id === current.turn?.selected) ?? variants.at(-1)}
@@ -683,6 +773,7 @@
                     {/if}
                   </div>
                   {#if variants.length > 1}
+                    <div class="takes-label">Оберіть варіант для наступного гравця</div>
                     <div class="creation-takes" role="group" aria-label="Варіанти зображення">
                       {#each variants as item, i (item.id)}
                         <button class="variant" aria-label={'Варіант ' + (i+1) + ' · ' + item.model}
@@ -695,26 +786,45 @@
                   {/if}
                 </div>
                 <form class="creation-tools" onsubmit={e => {e.preventDefault(); void act('generate',{value:draft,model:modelId,translate});}}>
-                  <label for="prompt">Опис для генерації</label><textarea id="prompt" rows="3" bind:value={draft} maxlength="1000" required></textarea>
-                {#if current.translation}<label class="check"><input type="checkbox" bind:checked={translate} />Перекласти український промпт англійською через DeepL</label>{/if}
-                <label for="model">Модель</label><select id="model" bind:value={modelId} required>
-                  {#each current.models.filter(m => current.phase !== 'editing' || m.editing) as m}
-                    <option value={m.id} disabled={!available.some(a => a.id === m.id)}>{m.name} · {statuses[m.status] ?? m.status}</option>
+                  <div class="editor-label"><label for="prompt">Опис для генерації</label><span aria-hidden="true">{draft.length} / {textLimit}</span></div>
+                  <span id="prompt-limit" class="visually-hidden">До {textLimit} символів</span>
+                  <textarea id="prompt" rows="2" bind:this={editor} bind:value={draft} maxlength={textLimit} aria-describedby="prompt-limit" required
+                    placeholder="Опишіть сцену для ШІ своїми словами"></textarea>
+                  <div class="generator-controls">
+                    {#if available.length}<div>
+                      <label for="model">Модель</label><select id="model" bind:value={modelId} required>
+                        {#each available as model (model.id)}
+                          <option value={model.id}>{model.name}</option>
+                        {/each}
+                      </select>
+                    </div>
+                    {:else}<p class="muted no-models" role="status">Зараз немає доступної моделі для цього ходу.</p>{/if}
+                    <div class="generate-action">
+                      <span role="status" id="attempts-left">{current.attempts_left == null ? 'Спроби в межах квоти' : 'Залишилось спроб: ' + current.attempts_left}</span>
+                      <div class="generation-buttons">
+                        <button class:primary={!chosen} class:secondary={!!chosen} aria-describedby="attempts-left"
+                          disabled={!online || busy || waitingJob || current.attempts_left === 0 || !modelId || !available.length}>
+                          {waitingJob ? 'Генеруємо…' : chosen ? 'Ще варіант' : 'Згенерувати'}
+                        </button>
+                        {#if chosen}
+                          <button class="primary" type="button" disabled={!online || busy || waitingJob}
+                            onclick={() => act('confirm',{value:chosen.id})}>Далі</button>
+                        {/if}
+                      </div>
+                    </div>
+                  </div>
+                  {#if current.translation}<label class="check"><input type="checkbox" bind:checked={translate} />Перекласти промпт англійською через DeepL</label>{/if}
+                  {#each available.filter(model => model.id === modelId) as model}
+                    {#if model.description || (model.stats?.seconds && model.stats.attempts >= 5)}
+                      <details class="model-help"><summary>Про вибрану модель</summary>
+                        <p class="muted">{model.description}{#if model.stats?.seconds && model.stats.attempts >= 5}
+                          Близько {Math.ceil(model.stats.seconds)} с за останніми запитами.
+                        {/if}</p>
+                      </details>
+                    {/if}
                   {/each}
-                </select>
-                {#each current.models.filter(m => m.id === modelId) as model}
-                  <p class="muted">{model.description}{#if model.stats?.seconds && model.stats.attempts >= 5} Близько {Math.ceil(model.stats.seconds)} с за останніми запитами.{/if}</p>
-                {/each}
-                {#if !available.length}<p class="message">Зараз немає доступної моделі для цього ходу.</p>{/if}
-                  <button class:primary={!chosen} class:secondary={!!chosen} disabled={!online || busy || waitingJob || !modelId || !available.length}>
-                    {waitingJob ? 'Генеруємо…' : chosen ? 'Ще варіант' : 'Згенерувати'}
-                  </button>
                   {#if current.job?.error}<p role="status" class="message error">{statuses[current.job.error] ?? 'Помилка генерації'}</p>{/if}
                 </form>
-              </div>
-              <div class="round-actions">
-                <button class="primary" disabled={!online || busy || !chosen}
-                  onclick={() => chosen && act('confirm',{value:chosen.id})}>Готово</button>
               </div>
             {:else}
               {#if current.phase === 'writing'}
@@ -728,13 +838,28 @@
                 <img class="reference" src={imageUrl(current.input_image)} alt="Зображення з попереднього ходу" />
               {/if}
               <form class:writing-form={current.phase === 'writing'} onsubmit={e => {e.preventDefault(); void act('text',{value:draft});}}>
-                <label for="phrase">{current.phase === 'writing' ? 'Початкова фраза' : 'Ваш опис'}</label>
-                <textarea id="phrase" rows="4" bind:value={draft} maxlength="1000" required
+                <div class="editor-label"><label for="phrase">{current.phase === 'writing' ? 'Початкова фраза' : 'Ваш опис'}</label>
+                  <span aria-hidden="true">{draft.length} / {textLimit}</span></div>
+                <span id="phrase-limit" class="visually-hidden">До {textLimit} символів</span>
+                <textarea id="phrase" rows="2" bind:this={editor} bind:value={draft} maxlength={textLimit} aria-describedby="phrase-limit" required
                   placeholder={current.phase === 'writing' ? 'Наприклад, кіт керує нічним трамваєм' : 'Що тут відбувається?'}></textarea>
                 <div class="round-actions"><button class="primary" disabled={!online || busy}>Готово</button></div>
               </form>
               </div>
             {/if}
+            {/if}
+            </div>
+            {#if locked}
+              <div class="turn-lock">
+                <div class="lock-status">
+                  <p role="status"><strong>Хід надіслано</strong><span>{current.done} із {current.players.length} готові</span></p>
+                  {#if current.phase !== 'voting'}
+                    <button class="secondary" bind:this={changeButton} disabled={!online || busy || seconds === 0} onclick={() => act('resume')}>Змінити</button>
+                  {/if}
+                </div>
+              </div>
+            {/if}
+            </div>
           {/if}
         </section>
       </div>

@@ -12,6 +12,7 @@ Mode = Literal["classic", "evolution", "chaos", "same", "guess", "battle"]
 IMAGE_PHASES = {"generating", "editing"}
 TEXT_PHASES = {"writing", "describing", "guessing"}
 ACTIVE_PHASES = IMAGE_PHASES | TEXT_PHASES | {"voting"}
+AVATAR_COUNT = 10
 
 
 class Input(BaseModel):
@@ -55,7 +56,7 @@ class Action(Input):
     value: str = Field("", max_length=1000)
     model: str = Field("", max_length=80)
     settings: RoomSettings | None = None
-    avatar: int | None = Field(None, ge=0, le=7)
+    avatar: int | None = Field(None, ge=0, lt=AVATAR_COUNT)
     translate: bool = False
     album_auto: bool = False
     album_reverse: bool = False
@@ -180,6 +181,13 @@ def previous(game: dict, user_id: str, recover_image: bool = False) -> dict:
     return chain[-1] if chain else {}
 
 
+def attempts_left(state: dict, user_id: str) -> int | None:
+    limit = state["settings"]["attempts"]
+    if not limit:
+        return None
+    return max(0, limit - len(state["game"]["turns"][user_id]["variants"]))
+
+
 def revealed_chains(game: dict) -> list[list[dict]]:
     current = game["reveal"]
     chains = game["chains"]
@@ -243,6 +251,8 @@ def snapshot(state: dict, user_id: str, online: set[str]) -> dict:
     else:
         prior = previous(game, user_id, phase == "editing")
         data["turn"] = {k: turn[k] for k in ("done", "variants", "selected", "text")}
+        if phase in IMAGE_PHASES:
+            data["attempts_left"] = attempts_left(state, user_id)
         if phase == "generating":
             data["prompt"] = (
                 (prior.get("text") or state["settings"]["topic"])

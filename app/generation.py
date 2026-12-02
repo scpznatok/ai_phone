@@ -5,7 +5,7 @@ import secrets
 import time
 
 from app.db import many, one
-from app.game import advance, require, save_room
+from app.game import advance, attempts_left, require, save_room
 from app.gateway import GenerationError
 from app.storage import normalize_image, store_image
 
@@ -140,9 +140,8 @@ async def reserve(
     )
     estimate = app.gateway.cost(model, rules)
     require(count["spent"] + estimate <= rules["budget"], "Місячний бюджет вичерпано", 429)
-    if game and state:
-        attempts = state["settings"]["attempts"]
-        require(not attempts or len(game["turns"][user]["variants"]) < attempts, "Спроби вичерпано", 429)
+    if state:
+        require(attempts_left(state, user) != 0, "Спроби вичерпано", 429)
     disk = await one(conn, "SELECT coalesce(sum(bytes),0) AS bytes FROM jobs")
     require(
         disk["bytes"] + (1 + active["total"]) * 6 * 1024**2 <= app.settings.disk_limit_mb * 1024**2,

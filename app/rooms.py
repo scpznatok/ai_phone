@@ -114,6 +114,7 @@ async def lobby_action(conn, app, code: str, room: dict, uid: str, action: Actio
     player = next(p for p in room["players"] if p["id"] == uid)
     host = room["host"] == uid
     if kind == "rename":
+        require(phase == "lobby", "Нік у кімнаті можна змінити лише перед початком гри")
         require(1 <= len(action.value) <= 32, "Нік має містити від 1 до 32 символів", 422)
         player.update(
             nickname=action.value,

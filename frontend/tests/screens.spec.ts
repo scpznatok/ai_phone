@@ -73,7 +73,7 @@ test('скріни повного маршруту гри на чотирьох'
     }
     await expect(host.getByText('Данило', { exact: true })).toBeVisible();
     await expect(host.getByText('Оля', { exact: true })).toBeVisible();
-    await expect(host.locator('.preset .mode-illustration')).toHaveCount(6);
+    await expect(host.locator('.preset .mode-illustration')).toHaveCount(7);
     const modeSheet = await host.locator('.mode-classic').evaluate(el =>
       getComputedStyle(el).backgroundImage.match(/url\("(.*)"\)/)?.[1]
     );

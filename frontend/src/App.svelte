@@ -210,7 +210,8 @@
           if (next.phase === 'finished') selectedChain = 0;
           const variants = next.turn?.variants;
           const previousDraft = variants?.find(variant => variant.id === next.turn?.selected) ?? variants?.at(-1);
-          draft = next.turn?.text ?? previousDraft?.prompt ?? (next.settings.mode === 'classic' ? '' : next.prompt ?? '');
+          const ownPrompt = next.settings.mode === 'classic' || next.settings.mode === 'classic-image';
+          draft = next.turn?.text ?? previousDraft?.prompt ?? (ownPrompt ? '' : next.prompt ?? '');
           if (next.phase === 'revealing') {
             albumAuto = false;
             albumReverse = false;

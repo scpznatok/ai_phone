@@ -95,6 +95,7 @@ def test_ring(n):
     ("mode", "expected"),
     [
         ("classic", ["writing", "generating", "describing"]),
+        ("classic-image", ["generating", "guessing", "generating"]),
         ("evolution", ["generating", "editing", "editing"]),
         ("chaos", ["generating", "editing", "editing"]),
         ("same", ["generating"]),
@@ -189,6 +190,47 @@ def test_classic_end_to_end(scenario):
     assert call(1, "GET", f"/api/images/{first}").status_code == 200
     assert action(call, 0, url, "next").status_code == 200
     assert call(1, "GET", f"/api/images/{first}").status_code == 200
+
+
+def test_image_first_passes_only_the_previous_players_image_or_guess(scenario):
+    app, client, call, _ = scenario
+    _, url = setup_room(call, mode="classic-image", stages=4, topic="Попередня тема")
+    join_and_start(call, url, players=4)
+
+    def generate_images(prompts):
+        for player, prompt in enumerate(prompts):
+            assert action(call, player, url, "generate", model="klein", value=prompt).status_code == 200
+        await_jobs(app, client)
+        images = [call(player, "GET", url).json()["turn"]["variants"][0]["id"] for player in range(4)]
+        for player, image in enumerate(images):
+            assert action(call, player, url, "confirm", value=image).status_code == 200
+        return images
+
+    initial = call(0, "GET", url).json()
+    assert initial["phase"] == "generating" and initial["prompt"] == ""
+    assert initial["stage"] == 0 and initial["total"] == 4
+    assert action(call, 0, url, "text", value="Пропустити генерацію").status_code == 422
+    prompts = [f"Початковий промпт {player}" for player in range(4)]
+    first_images = generate_images(prompts)
+    guesses = [f"Здогадка {player}" for player in range(4)]
+    for player, guess in enumerate(guesses):
+        view = call(player, "GET", url).json()
+        assert view["phase"] == "guessing" and "prompt" not in view
+        assert view["input_image"] == first_images[(player - 1) % 4]
+        assert prompts[(player - 1) % 4] not in str(view)
+        assert call(player, "GET", f"/api/images/{first_images[(player + 1) % 4]}").status_code == 404
+        assert action(call, player, url, "text", value=guess).status_code == 200
+    for player in range(4):
+        view = call(player, "GET", url).json()
+        assert view["phase"] == "generating" and view["prompt"] == guesses[(player - 1) % 4]
+        assert "input_image" not in view
+    regenerated = generate_images([guesses[(player - 1) % 4] for player in range(4)])
+    for player in range(4):
+        view = call(player, "GET", url).json()
+        assert view["phase"] == "guessing"
+        assert view["input_image"] == regenerated[(player - 1) % 4]
+        assert action(call, player, url, "text", value=f"Фінальна здогадка {player}").status_code == 200
+    assert call(0, "GET", url).json()["phase"] == "revealing"
 
 
 def test_timeouts_limits_and_disable(scenario):

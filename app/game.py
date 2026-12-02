@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.db import one
 
-Mode = Literal["classic", "evolution", "chaos", "same", "guess", "battle"]
+Mode = Literal["classic", "classic-image", "evolution", "chaos", "same", "guess", "battle"]
 IMAGE_PHASES = {"generating", "editing"}
 TEXT_PHASES = {"writing", "describing", "guessing"}
 ACTIVE_PHASES = IMAGE_PHASES | TEXT_PHASES | {"voting"}
@@ -105,6 +105,8 @@ def phase_plan(settings: dict, player_count: int) -> list[str]:
     size = min(settings["stages"], player_count)
     if mode == "classic":
         return ["writing"] + ["generating" if i % 2 else "describing" for i in range(1, size)]
+    if mode == "classic-image":
+        return ["guessing" if i % 2 else "generating" for i in range(size)]
     if mode in {"evolution", "chaos"}:
         return ["generating"] + ["editing"] * (size - 1)
     return {
@@ -254,11 +256,8 @@ def snapshot(state: dict, user_id: str, online: set[str]) -> dict:
         if phase in IMAGE_PHASES:
             data["attempts_left"] = attempts_left(state, user_id)
         if phase == "generating":
-            data["prompt"] = (
-                (prior.get("text") or state["settings"]["topic"])
-                if game["stage"]
-                else (state["settings"]["topic"])
-            )
+            topic = "" if state["settings"]["mode"] == "classic-image" else state["settings"]["topic"]
+            data["prompt"] = prior.get("text") or topic
         elif phase in {"editing", "describing", "guessing"}:
             data["input_image"] = prior.get("image")
     return data

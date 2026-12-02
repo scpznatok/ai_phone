@@ -1,6 +1,7 @@
-export type Mode = 'classic' | 'evolution' | 'chaos' | 'same' | 'guess' | 'battle';
+export type Mode = 'classic' | 'classic-image' | 'evolution' | 'chaos' | 'same' | 'guess' | 'battle';
 export const modes: Record<Mode, [string, string]> = {
   classic: ['Класика', 'Фраза стає картинкою, а здогадка стає завданням для наступної картинки.'],
+  'classic-image': ['Класика з картинки', 'Одразу згенеруйте картинку. Далі чергуйте здогадки й генерацію.'],
   evolution: ['Еволюція', 'Змінюйте одне зображення по черзі.'],
   chaos: ['Хаос', 'На кожному ході додавайте нову абсурдну деталь.'],
   same: ['Спільний промпт', 'Одна фраза на всіх. У кожного своя картинка.'],

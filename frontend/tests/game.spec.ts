@@ -29,7 +29,11 @@ test('двоє гравців завершують Класику після п�
     }
     await first.getByRole('button',{name:/Хаос/}).click();
     await expect(second.getByText('Хаос',{exact:true})).toBeVisible();
-    await first.getByRole('button',{name:/Класика/}).click();
+    const imageFirst = first.getByRole('button',{name:/^Класика з картинки/});
+    await imageFirst.press('Enter');
+    await expect(imageFirst).toHaveAttribute('aria-pressed', 'true');
+    await expect(second.getByText('Класика з картинки',{exact:true})).toBeVisible();
+    await first.getByRole('button',{name:/^Класика Фраза/}).click();
     await expect(second.getByText('Класика',{exact:true})).toBeVisible();
     await first.getByRole('button',{name:'Почати гру',exact:true}).click();
     await expect(second.getByRole('heading',{name:'Гра починається'})).toBeVisible();
@@ -126,6 +130,40 @@ test('двоє гравців завершують Класику після п�
   } finally {
     await host.close();
     await guest.close();
+  }
+});
+
+test('Класика з картинки починається генерацією і передає картинку для здогадки', async ({browser, request}) => {
+  const origin = 'http://127.0.0.1:5173';
+  const {tokens} = await (await request.get('/api/test-fixture')).json() as {tokens:string[]};
+  const contexts = await Promise.all([8, 9].map(async index => {
+    const context = await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+    await context.addCookies([{name:'ai_phone_session',value:tokens[index],url:origin}]);
+    return context;
+  }));
+  try {
+    const [host, guest] = await Promise.all(contexts.map(context => context.newPage()));
+    await host.goto('/');
+    await host.getByRole('button', {name:'Створити кімнату',exact:true}).click();
+    const preset = host.getByRole('button', {name:/^Класика з картинки/});
+    await preset.click();
+    await expect(preset).toHaveAttribute('aria-pressed', 'true');
+    await guest.goto(host.url());
+    await guest.getByRole('button', {name:'Приєднатися',exact:true}).click();
+    await expect(guest.getByText('Класика з картинки', {exact:true})).toBeVisible();
+    await host.getByRole('button', {name:'Почати гру',exact:true}).click();
+    for (const page of [host, guest]) {
+      const prompt = page.getByLabel('Опис для генерації');
+      await expect(prompt).toHaveValue('');
+      await prompt.fill('Видра варить борщ');
+      await page.getByRole('button', {name:'Згенерувати',exact:true}).click();
+      await page.getByRole('button', {name:'Далі',exact:true}).click();
+    }
+    await expect(guest.getByRole('heading', {name:'Вгадайте фразу'})).toBeVisible();
+    await expect(guest.getByRole('img', {name:'Зображення з попереднього ходу'})).toBeVisible();
+    await expect(guest.getByLabel('Ваш опис')).toBeVisible();
+  } finally {
+    await Promise.all(contexts.map(context => context.close()));
   }
 });
 
